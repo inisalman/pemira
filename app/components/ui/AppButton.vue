@@ -58,12 +58,12 @@ withDefaults(defineProps<{
 .secondary:hover:not(:disabled) { background: var(--color-primary-tint); border-color: var(--color-primary); }
 
 .danger { background: var(--color-danger); color: #fff; }
-.danger:hover:not(:disabled) { background: #93291f; }
+.danger:hover:not(:disabled) { background: #96261d; }
 
 .ghost { background: transparent; color: var(--color-primary-strong); border-color: var(--color-border); }
 .ghost:hover:not(:disabled) { background: var(--color-primary-soft); border-color: var(--color-primary); }
 
-.accent { background: var(--color-accent); color: #fff; }
+.accent { background: var(--color-accent); color: var(--color-accent-contrast); }
 .accent:hover:not(:disabled) { background: var(--color-accent-strong); }
 
 .button:active:not(:disabled) { transform: translateY(1px); }

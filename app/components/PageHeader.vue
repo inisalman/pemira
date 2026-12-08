@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { IconName } from './ui/AppIcon.vue'
 
-// Reusable page hero aligned with the landing portal: soft green radial
-// gradient, kicker eyebrow, large tight headline, lead paragraph, an icon
-// badge, and an actions slot on the right.
+// Reusable page hero aligned with the landing portal: soft cerulean flame
+// and warm torch-gold radial tint, kicker eyebrow, large tight headline,
+// lead paragraph, an icon badge, and an actions slot on the right.
 withDefaults(defineProps<{
   kicker?: string
   title: string
@@ -49,6 +49,7 @@ withDefaults(defineProps<{
   border-radius: var(--radius-xl);
   background:
     radial-gradient(32rem 22rem at 92% -30%, var(--color-primary-tint) 0%, transparent 62%),
+    radial-gradient(18rem 14rem at 100% 110%, rgba(229, 152, 10, 0.1) 0%, transparent 60%),
     linear-gradient(var(--color-surface), var(--color-surface));
   box-shadow: var(--shadow-sm);
 }

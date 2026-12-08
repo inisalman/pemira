@@ -171,7 +171,7 @@ onMounted(() => load())
 .candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; border: 0; padding: 0; margin: 0; min-width: 0; align-items: start; }
 .candidates legend { font-weight: 600; margin-bottom: 1rem; }
 .candidate { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: white; padding: var(--card-padding); min-width: 0; overflow-wrap: anywhere; box-shadow: var(--shadow-sm); }
-.candidate.selected { border: 2px solid var(--color-primary); background: #f3faf6; padding: calc(var(--card-padding) - 1px); }
+.candidate.selected { border: 2px solid var(--color-primary); background: var(--color-primary-soft); padding: calc(var(--card-padding) - 1px); }
 .candidate-photo-wrap { position: relative; width: calc(100% + (var(--card-padding) * 2)); aspect-ratio: 4 / 3; margin: calc(var(--card-padding) * -1) calc(var(--card-padding) * -1) var(--space-4); overflow: hidden; border-bottom: 1px solid var(--color-border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-muted); }
 .candidate.selected .candidate-photo-wrap { width: calc(100% + ((var(--card-padding) - 1px) * 2)); margin-top: calc((var(--card-padding) - 1px) * -1); margin-inline: calc((var(--card-padding) - 1px) * -1); }
 .candidate-photo { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center; }
@@ -193,6 +193,6 @@ details h2 { font-size: 1rem; margin: 1rem 0 0; }
 .profile-text { white-space: pre-wrap; }
 .receipt-panel { padding: clamp(1.5rem, 5vw, 3rem); text-align: center; background: white; border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); }
 .receipt-check { display: grid; place-items: center; margin: 0 auto 1.25rem; width: 3rem; height: 3rem; border-radius: 50%; background: var(--color-success-bg); color: var(--color-success); font-size: 1.5rem; }
-.receipt { padding: 1rem; background: #f0f1fa; border-radius: var(--radius); font-family: monospace; }
+.receipt { padding: 1rem; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius); font-family: monospace; }
 @media (max-width: 42rem) { .candidates { grid-template-columns: 1fr; } .review-bar { align-items: stretch; flex-direction: column; } .candidate { padding: 1rem; }.candidate-photo-wrap { width:calc(100% + 2rem);margin:-1rem -1rem var(--space-4)}.candidate.selected .candidate-photo-wrap { width:calc(100% + (2rem - 2px));margin-top:calc(-1rem + 1px);margin-inline:calc(-1rem + 1px)} }
 </style>

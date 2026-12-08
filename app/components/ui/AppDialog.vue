@@ -50,7 +50,7 @@ function onCancel() {
 </template>
 
 <style module>
-.dialog::backdrop { background: rgb(36 49 45 / 0.45); }
+.dialog::backdrop { background: rgb(10 34 48 / 0.48); }
 .dialog {
   border: 0;
   color: var(--color-text);

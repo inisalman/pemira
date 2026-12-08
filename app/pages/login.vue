@@ -76,16 +76,17 @@ async function login() {
   padding: clamp(1.75rem, 4vw, 2.75rem);
   color: #fff;
   background:
-    radial-gradient(26rem 18rem at 110% 0%, #0e6e50 0%, transparent 70%),
-    linear-gradient(150deg, var(--color-primary-strong), var(--color-primary));
+    radial-gradient(24rem 18rem at 110% 0%, rgba(56, 178, 212, 0.36) 0%, transparent 68%),
+    radial-gradient(18rem 14rem at 0% 100%, rgba(229, 152, 10, 0.2) 0%, transparent 65%),
+    linear-gradient(150deg, #062f42, var(--color-primary));
 }
-.asideMark { display: grid; place-items: center; width: 4.5rem; height: 5.5rem; padding: 0.45rem; border-radius: 0.9rem; background: rgba(7, 63, 46, 0.72); border: 1px solid rgba(255,255,255,0.2); }
+.asideMark { display: grid; place-items: center; width: 4.5rem; height: 5.5rem; padding: 0.45rem; border-radius: 0.9rem; background: rgba(6, 47, 66, 0.78); border: 1px solid rgba(229, 152, 10, 0.35); }
 .asideMark img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .asideTitle { margin: var(--space-2) 0 0; color: #fff; font-size: 1.5rem; letter-spacing: 0.02em; }
-.asideLead { margin: 0; color: #e4f1ea; font-size: 0.95rem; }
+.asideLead { margin: 0; color: #dceff7; font-size: 0.95rem; }
 .points { display: grid; gap: var(--space-3); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
-.points li { display: flex; align-items: flex-start; gap: 0.6rem; color: #eaf4ef; font-size: 0.875rem; line-height: 1.5; }
-.points svg { margin-top: 0.1rem; color: #bfe6d4; }
+.points li { display: flex; align-items: flex-start; gap: 0.6rem; color: #e8f5fa; font-size: 0.875rem; line-height: 1.5; }
+.points svg { margin-top: 0.1rem; color: var(--color-primary-sky); }
 .panel { padding: clamp(1.5rem, 5vw, 2.5rem); }
 .heading { margin-bottom: var(--space-6); }
 .heading h1 { margin-bottom: var(--space-2); font-size: clamp(1.75rem, 5vw, 2.25rem); }

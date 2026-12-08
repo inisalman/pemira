@@ -1,5 +1,22 @@
 # Arahan desain PEMIRA
 
+## Landing page PEMIRA 2026/2027
+
+Landing page memakai referensi Wonder `design/landing-page` dengan Plus Jakarta Sans, tombol biru tua `#00475E`, tautan hijau `#03754C`, dan gradasi biru muda ke oranye pada hero. Implementasinya menjadi acuan visual untuk penyelarasan halaman publik, pemilih, dan panitia. [Landing page](app/pages/index.vue) · [Rencana penerapan](docs/REDESIGN_PLAN.md)
+
+## Penyesuaian palet warna logo PEMIRA, 8 Desember 2026
+
+Palet warna seluruh aplikasi (portal publik, login, dashboard pemilih, surat suara, quick count, riwayat, dan panel panitia) diselaraskan dengan logo resmi obor PEMIRA (`public/logo-pemira.webp` & `public/logo-mark.webp`):
+
+| Peran | Token CSS | Nilai | Sumber logo |
+| --- | --- | --- | --- |
+| Primary (aksi utama, tautan, fokus) | `--color-primary` | `#0B5E7D` | Api luar biru-teal |
+| Primary strong (hover, penekanan, gradien gelap) | `--color-primary-strong` | `#073E54` | Inti & ujung atas api |
+| Flame cyan (kicker/ikon pada panel gelap) | `--color-primary-sky` | `#7CCAE5` | Api dalam biru cerah |
+| Accent (CTA bantuan, tanda BEM, batang suara) | `--color-accent` / `--color-accent-strong` | `#E5980A` / `#CC8204` | Obor & huruf emas PEMIRA |
+| Permukaan terang | `--color-bg` / `--color-surface-muted` | `#F8FBFD` / `#F0F6F9` | Latar porselen sejuk |
+| Teks & batas | `--color-text` / `--color-text-muted` / `--color-border` | `#0F222D` / `#4E6775` / `#DBE7EE` | Tinta marine selaras inti api |
+
 ## Referensi portal publik, 16 September 2026
 
 Pemilik proyek memilih desain `stitch_pemira_modern_portal_redesign/code.html` dan `screen.png` sebagai referensi landing page. Portal mengikuti susunan section, foto hero, font Plus Jakarta Sans, hijau `#005D42`, latar terang `#FAF8FF`, section lavender `#F2F3FF`, dan aksen amber dari referensi tersebut.

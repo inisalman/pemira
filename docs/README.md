@@ -10,7 +10,8 @@ PEMIRA adalah aplikasi pemilihan raya Poltekkes Jakarta 1 dengan pemilih mahasis
 | [SDD](SDD.md) | Nuxt 4, PostgreSQL, data, API, transaksi, quick count, deployment dan pengujian |
 | [Fase implementasi](IMPLEMENTATION_PLAN.md) | Urutan fase, dependensi, hasil, dan kriteria rilis |
 | [Tasklist](TASKLIST.md) | Checklist pekerjaan per fase dengan ID dan acuan penerimaan |
-| [Desain](../DESIGN.md) | Modern light, hijau #2A6B5C, putih hangat #FFF9F2, Inter |
+| [Desain](../DESIGN.md) | Acuan visual landing page PEMIRA 2026/2027 dan riwayat arahan desain |
+| [Rencana penerapan desain](REDESIGN_PLAN.md) | Token, urutan penerapan, cakupan rute, dan kriteria penerimaan |
 | [Keputusan](DECISIONS.md) | Keputusan yang dikonfirmasi dan aturan operasional yang masih terbuka |
 
 ## Rancangan saat ini
