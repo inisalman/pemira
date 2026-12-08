@@ -7,9 +7,10 @@ async function logout() {
   busy.value = true
   error.value = ''
   try {
+    const isAdmin = session.user.value?.loginKind === 'ADMIN'
     await request('/api/v1/auth/logout', {})
     session.user.value = null
-    await navigateTo('/login')
+    await navigateTo(isAdmin ? '/admin/login' : '/login')
   } catch (cause) {
     if (isUnauthorized(cause)) await session.expire()
     else error.value = apiErrorMessage(cause)

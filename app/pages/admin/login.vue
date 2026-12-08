@@ -7,7 +7,10 @@ const identifier = ref('')
 const password = ref('')
 const busy = ref(false)
 const error = ref('')
-const notice = computed(() => String(route.query.reason) === 'expired' ? 'Sesi panitia berakhir. Masuk kembali untuk melanjutkan.' : '')
+const notice = computed(() => ({
+  expired: 'Sesi panitia berakhir. Masuk kembali untuk melanjutkan.',
+  password: 'Password berhasil diganti. Masuk dengan password baru.',
+}[String(route.query.reason)] ?? ''))
 async function login() {
   if (busy.value) return
   busy.value = true; error.value = ''

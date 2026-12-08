@@ -12,10 +12,11 @@ async function save() {
   if (newPassword.value !== confirmation.value) { error.value = 'Konfirmasi password belum sama.'; return }
   busy.value = true
   try {
+    const isAdmin = session.user.value?.loginKind === 'ADMIN'
     await request('/api/v1/auth/change-password', { currentPassword: currentPassword.value, newPassword: newPassword.value })
     session.user.value = null
     currentPassword.value = newPassword.value = confirmation.value = ''
-    await navigateTo('/login?reason=password')
+    await navigateTo(isAdmin ? '/admin/login?reason=password' : '/login?reason=password')
   } catch (cause) { error.value = apiErrorMessage(cause) }
   finally { busy.value = false }
 }

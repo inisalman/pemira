@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
+import { unlink } from 'node:fs/promises'
 import { apiError } from '../../utils/errors'
 import { getPool } from '../../../database/db'
 import { recordAuditEvent } from '../audit/audit'
 import { lockElection } from './state'
+import { candidatePhotoPath } from './photos'
 
 /**
  * Contest and candidate management per SDD sections 3/8 (TASKLIST P3-02/P3-04).
@@ -152,8 +154,8 @@ export async function updateCandidateOption(opts: {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
-    const { rows } = await client.query<{ status: string; election_id: string }>(
-      `SELECT e.status, c.election_id
+    const { rows } = await client.query<{ status: string; election_id: string; contest_id: string }>(
+      `SELECT e.status, c.election_id, o.contest_id
        FROM candidate_options o JOIN contests c ON c.id = o.contest_id
        JOIN elections e ON e.id = c.election_id
        WHERE o.id = $1 FOR UPDATE OF e`,
@@ -162,6 +164,14 @@ export async function updateCandidateOption(opts: {
     const option = rows[0]
     if (!option) apiError('NOT_FOUND', 'Opsi calon tidak ditemukan.')
     assertDraft(option.status)
+
+    if (opts.number !== undefined) {
+      const dup = await client.query(
+        'SELECT id FROM candidate_options WHERE contest_id = $1 AND number = $2 AND id <> $3',
+        [option.contest_id, opts.number, opts.optionId],
+      )
+      if (dup.rows.length > 0) apiError('VALIDATION_ERROR', 'Nomor urut sudah dipakai di kontes ini.')
+    }
 
     await client.query(
       `UPDATE candidate_options SET
@@ -196,4 +206,43 @@ export async function updateCandidateOption(opts: {
   } finally {
     client.release()
   }
+}
+
+export async function deleteCandidateOption(opts: { actorId: string; optionId: string }) {
+  const pool = getPool()
+  const client = await pool.connect()
+  let photoKey: string | null = null
+  try {
+    await client.query('BEGIN')
+    const { rows } = await client.query<{ status: string; election_id: string; contest_id: string; number: number; photo_key: string | null }>(
+      `SELECT e.status, c.election_id, o.contest_id, o.number, o.photo_key
+       FROM candidate_options o JOIN contests c ON c.id = o.contest_id
+       JOIN elections e ON e.id = c.election_id
+       WHERE o.id = $1 FOR UPDATE OF e`,
+      [opts.optionId],
+    )
+    const option = rows[0]
+    if (!option) apiError('NOT_FOUND', 'Opsi calon tidak ditemukan.')
+    assertDraft(option.status)
+    photoKey = option.photo_key
+
+    await client.query('DELETE FROM candidate_members WHERE option_id = $1', [opts.optionId])
+    await client.query('DELETE FROM candidate_options WHERE id = $1', [opts.optionId])
+    await recordAuditEvent(client, {
+      actorId: opts.actorId,
+      electionId: option.election_id,
+      action: 'ADMIN_DELETE_CANDIDATE',
+      target: opts.optionId,
+      changes: { contestId: option.contest_id, number: option.number },
+    })
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
+  const photoPath = photoKey ? candidatePhotoPath(photoKey) : null
+  if (photoPath) await unlink(photoPath).catch(() => undefined)
+  return { status: 'OK' }
 }

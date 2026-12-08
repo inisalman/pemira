@@ -5,7 +5,7 @@ import { Pool } from 'pg'
 import { closePool } from '../../database/db'
 import { createElection, updateElectionSchedule } from '../../server/services/elections/elections'
 import { canTransition } from '../../server/services/elections/state'
-import { createContest, createCandidateOption, updateCandidateOption } from '../../server/services/elections/candidates'
+import { createContest, createCandidateOption, updateCandidateOption, deleteCandidateOption } from '../../server/services/elections/candidates'
 import { checkReadiness, setReady } from '../../server/services/elections/readiness'
 import { proposeAction, approveAction, emergencyPause } from '../../server/services/elections/approvals'
 import { ApiError } from '../../server/utils/errors'
@@ -149,6 +149,25 @@ describe('candidate validation', () => {
       () => updateCandidateOption({ actorId: 'a', optionId: option.rows[0].id, motto: 'changed after freeze' }),
       'STATE_INVALID',
     )
+    await expectApiError(
+      () => deleteCandidateOption({ actorId: 'a', optionId: option.rows[0].id }),
+      'STATE_INVALID',
+    )
+  })
+
+  it('update rejects duplicate number and delete removes option in DRAFT', async () => {
+    const { id: eId } = await createElection({ actorId: 'a', name: 'Delete Cand Test', skipDefaultContests: true })
+    const c = await createContest({ actorId: 'a', electionId: eId, code: 'BEM', title: 'BEM', office: 'PAIR', optionType: 'PAIR' })
+    const o1 = await createCandidateOption({ actorId: 'a', contestId: c.id, number: 1, members: [{ name: 'A1', position: 'CHAIR' }, { name: 'B1', position: 'VICE_CHAIR' }] })
+    const o2 = await createCandidateOption({ actorId: 'a', contestId: c.id, number: 2, members: [{ name: 'A2', position: 'CHAIR' }, { name: 'B2', position: 'VICE_CHAIR' }] })
+    await expectApiError(
+      () => updateCandidateOption({ actorId: 'a', optionId: o2.id, number: 1 }),
+      'VALIDATION_ERROR',
+    )
+    await deleteCandidateOption({ actorId: 'a', optionId: o1.id })
+    // Number 1 can now be reused cleanly
+    const reused = await createCandidateOption({ actorId: 'a', contestId: c.id, number: 1, members: [{ name: 'A3', position: 'CHAIR' }, { name: 'B3', position: 'VICE_CHAIR' }] })
+    expect(reused.id).toBeTruthy()
   })
 })
 
