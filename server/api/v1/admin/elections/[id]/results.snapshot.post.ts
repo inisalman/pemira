@@ -60,8 +60,15 @@ async function publishElection(pool: import('pg').Pool, electionId: string, to: 
     await client.query('BEGIN')
     const current = await lockElection(client, electionId)
     requireTransition(current.status, to)
+    const { rows: snaps } = await client.query<{ id: string }>(
+      'SELECT id FROM result_snapshots WHERE election_id = $1 ORDER BY version DESC LIMIT 1 FOR UPDATE',
+      [electionId],
+    )
+    if (!snaps[0]) {
+      apiError('STATE_INVALID', 'Buat snapshot resmi terlebih dahulu sebelum mempublikasikan hasil.')
+    }
     await client.query(`UPDATE elections SET status = $2 WHERE id = $1`, [electionId, to])
-    await client.query(`UPDATE result_snapshots SET published_at = clock_timestamp() WHERE election_id = $1 AND version = (SELECT max(version) FROM result_snapshots WHERE election_id = $1)`, [electionId])
+    await client.query(`UPDATE result_snapshots SET published_at = clock_timestamp() WHERE id = $1`, [snaps[0].id])
     await recordAuditEvent(client, { actorId, electionId, action: `ADMIN_STATUS_${to}`, target: electionId, changes: { from: current.status, to } })
     await client.query('COMMIT')
     return { from: current.status, to }

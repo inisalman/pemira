@@ -13,6 +13,11 @@ export default defineEventHandler(async (event: H3Event) => {
     if (!rows[0]) apiError('NOT_FOUND', 'Periode tidak ditemukan.')
     const results = await aggregateElection(electionId); const { anomalies } = await reconcileElection(electionId)
     const totals = await pool.query(`SELECT (SELECT count(*) FROM voter_roll_entries WHERE election_id = $1)::int AS eligible, (SELECT count(DISTINCT voting_right_id) FROM participations WHERE contest_id IN (SELECT id FROM contests WHERE election_id = $1))::int AS participating, (SELECT count(*) FROM ballots WHERE contest_id IN (SELECT id FROM contests WHERE election_id = $1))::int AS ballots`, [electionId])
-    return { status: rows[0].status, results, totals: totals.rows[0], anomalies }
+    const snap = await pool.query<{ version: number; checksum: string; createdAt: Date; publishedAt: Date | null }>(
+      `SELECT version, checksum, created_at AS "createdAt", published_at AS "publishedAt"
+       FROM result_snapshots WHERE election_id = $1 ORDER BY version DESC LIMIT 1`,
+      [electionId],
+    )
+    return { status: rows[0].status, results, totals: totals.rows[0], anomalies, latestSnapshot: snap.rows[0] ?? null }
   } catch (err) { return sendApiError(event, err) }
 })

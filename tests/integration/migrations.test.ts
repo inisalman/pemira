@@ -48,6 +48,11 @@ describe('migrations on empty database', () => {
     })
   })
 
+  it('seeds all five core departments for production without running synthetic seed', async () => {
+    const { rows } = await pool.query<{ code: string }>('SELECT code FROM departments ORDER BY code')
+    expect(rows.map((r) => r.code)).toEqual(['KEB', 'KEP', 'KG', 'OP', 'OTHER'])
+  })
+
   it('is idempotent when re-run', () => {
     const out = execSync(`npx tsx database/migrate.ts`, {
       env: { ...process.env, DATABASE_URL: `${ADMIN_DB.replace(/\/postgres$/, '')}/${TEST_DB}` },

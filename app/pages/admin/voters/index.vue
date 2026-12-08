@@ -1,6 +1,7 @@
 <script setup lang="ts">
 type Voter = {
   id: string
+  userId: string | null
   voterType: 'STUDENT' | 'LECTURER'
   identifierType: 'NIM' | 'NIP_LOCAL'
   identifierValue: string
@@ -39,6 +40,13 @@ const selectedFile = ref<File | null>(null)
 const importLoading = ref(false)
 const importPreview = ref<ImportPreview | null>(null)
 const importError = ref('')
+const resetOpen = ref(false)
+const resetTarget = ref<Voter | null>(null)
+const resetLoading = ref(false)
+const resetError = ref('')
+const resetCopied = ref(false)
+const resetForm = reactive({ autoGenerate: true, newPassword: '', reason: '' })
+const resetResult = ref<{ name: string; identifierValue: string; password: string } | null>(null)
 const form = reactive({
   voterType: 'STUDENT' as 'STUDENT' | 'LECTURER',
   identifierValue: '',
@@ -192,7 +200,11 @@ async function commitImport() {
   try {
     const body = new FormData()
     body.append('file', selectedFile.value)
-    const result = await upload<ImportResult>(`/api/v1/admin/voters/import?mode=commit&batchId=${encodeURIComponent(importPreview.value.batchId)}`, body)
+    const result = await upload<ImportResult>(
+      `/api/v1/admin/voters/import?mode=commit&batchId=${encodeURIComponent(importPreview.value.batchId)}`,
+      body,
+      { timeout: 120_000 },
+    )
     importOpen.value = false
     importPreview.value = null
     selectedFile.value = null
@@ -202,6 +214,58 @@ async function commitImport() {
     importError.value = apiErrorMessage(cause)
   } finally {
     importLoading.value = false
+  }
+}
+
+function openReset(voter: Voter) {
+  resetTarget.value = voter
+  resetError.value = ''
+  resetCopied.value = false
+  Object.assign(resetForm, { autoGenerate: true, newPassword: '', reason: '' })
+  resetOpen.value = true
+}
+
+async function submitReset() {
+  if (!resetTarget.value?.userId) return
+  resetError.value = ''
+  if (resetForm.reason.trim().length < 3) {
+    resetError.value = 'Alasan reset wajib diisi minimal 3 karakter.'
+    return
+  }
+  if (!resetForm.autoGenerate && resetForm.newPassword.length < 8) {
+    resetError.value = 'Password baru minimal 8 karakter.'
+    return
+  }
+  resetLoading.value = true
+  try {
+    const payload: Record<string, unknown> = { reason: resetForm.reason.trim() }
+    if (!resetForm.autoGenerate) payload.newPassword = resetForm.newPassword
+    const result = await request<{ generatedPassword?: string }>(
+      `/api/v1/admin/users/${encodeURIComponent(resetTarget.value.userId)}/reset-password`,
+      payload,
+    )
+    resetResult.value = {
+      name: resetTarget.value.name,
+      identifierValue: resetTarget.value.identifierValue,
+      password: result.generatedPassword ?? resetForm.newPassword,
+    }
+    resetForm.newPassword = ''
+    resetOpen.value = false
+    notice.value = `Password untuk ${resetTarget.value.name} berhasil direset dan seluruh sesi lama dicabut.`
+  } catch (cause) {
+    resetError.value = apiErrorMessage(cause)
+  } finally {
+    resetLoading.value = false
+  }
+}
+
+async function copyResetPassword() {
+  if (!resetResult.value) return
+  try {
+    await navigator.clipboard.writeText(resetResult.value.password)
+    resetCopied.value = true
+  } catch {
+    resetCopied.value = false
   }
 }
 
@@ -237,6 +301,18 @@ onMounted(load)
 
     <AppAlert v-if="error" kind="error" :message="error" />
     <AppAlert v-if="notice" kind="success" :message="notice" />
+    <section v-if="resetResult" class="reset-banner" role="status" aria-live="polite">
+      <div>
+        <h2>Password baru (tampil sekali)</h2>
+        <p><strong>{{ resetResult.name }}</strong> · {{ resetResult.identifierValue }}</p>
+        <p class="reset-secret"><code>{{ resetResult.password }}</code></p>
+        <p class="dialog-copy">Catat atau serahkan ke pemilih sekarang. Password tidak disimpan dalam bentuk teks dan tidak dapat ditampilkan lagi setelah ditutup.</p>
+      </div>
+      <div class="reset-banner-actions">
+        <AppButton variant="secondary" @click="copyResetPassword">{{ resetCopied ? 'Tersalin' : 'Salin password' }}</AppButton>
+        <AppButton variant="ghost" @click="resetResult = null">Tutup &amp; bersihkan</AppButton>
+      </div>
+    </section>
 
     <section class="filters" aria-labelledby="filter-title">
       <h2 id="filter-title">Filter data</h2>
@@ -254,6 +330,7 @@ onMounted(load)
       <template #cell-statusLabel="{ value }"><span :class="['status', value === 'Aktif' ? 'active' : 'inactive']">{{ value }}</span></template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
+          <button v-if="(row as Voter).userId && (row as Voter).activeStatus" class="row-action secondary" type="button" @click="openReset(row as Voter)">Reset password</button>
           <button class="row-action" type="button" @click="openEdit(row as Voter)">Edit</button>
         </div>
       </template>
@@ -265,7 +342,7 @@ onMounted(load)
         <p class="dialog-copy">Data dengan identitas yang sama akan diperbarui, bukan digandakan.</p>
         <AppInput v-model="form.identifierValue" :label="form.voterType === 'STUDENT' ? 'NIM' : 'NIP lokal'" required inputmode="numeric" autocomplete="off" :disabled="editing" />
         <AppInput v-if="!editing" v-model="form.password" label="Password awal" type="password" required autocomplete="new-password" hint="Berikan password ini kepada pemilih melalui kanal yang aman." />
-        <label class="select-field">Jenis pemilih<select v-model="form.voterType"><option value="STUDENT">Mahasiswa</option><option value="LECTURER">Dosen</option></select></label>
+        <label class="select-field">Jenis pemilih<select v-model="form.voterType" :disabled="editing"><option value="STUDENT">Mahasiswa</option><option value="LECTURER">Dosen</option></select></label>
         <AppInput v-model="form.name" label="Nama lengkap" required autocomplete="name" />
         <label class="select-field">Jurusan<select v-model="form.departmentCode"><option v-for="department in formDepartments" :key="department.code" :value="department.code">{{ department.code }} · {{ department.name }}</option></select></label>
         <label class="check-field"><input v-model="form.activeStatus" type="checkbox"> Akun pemilih aktif</label>
@@ -286,6 +363,15 @@ onMounted(load)
           <div v-else class="preview-table" role="region" aria-label="Pratinjau data impor" tabindex="0"><table><thead><tr><th>Baris</th><th>Identitas</th><th>Nama</th><th>Jurusan</th></tr></thead><tbody><tr v-for="row in importPreview.preview" :key="row.row"><td>{{ row.row }}</td><td>{{ row.identifierValue }}</td><td>{{ row.name }}</td><td>{{ row.departmentCode }}</td></tr></tbody></table></div>
         </div>
       </div>
+    </AppDialog>
+    <AppDialog :open="resetOpen" title="Reset password pemilih" confirm-label="Reset password" :loading="resetLoading" danger @cancel="resetOpen = false" @confirm="submitReset">
+      <form class="dialog-form" @submit.prevent="submitReset">
+        <p v-if="resetTarget" class="dialog-copy">Reset password untuk <strong>{{ resetTarget.name }}</strong> ({{ resetTarget.identifierValue }}). Hak pilih dan suara yang sudah masuk tidak berubah; sesi aktif akan dicabut.</p>
+        <AppAlert v-if="resetError" kind="error" :message="resetError" />
+        <label class="check-field"><input v-model="resetForm.autoGenerate" type="checkbox"> Buat password acak otomatis (16 karakter, direkomendasikan)</label>
+        <AppInput v-if="!resetForm.autoGenerate" v-model="resetForm.newPassword" label="Password baru" type="password" required autocomplete="new-password" hint="Minimal 8 karakter." />
+        <AppInput v-model="resetForm.reason" label="Alasan reset" required hint="Dicatat di log audit (minimal 3 karakter)." />
+      </form>
     </AppDialog>
   </section>
 </template>
@@ -309,9 +395,15 @@ onMounted(load)
 .status { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 var(--space-2); border-radius: var(--radius); font-size: var(--text-sm); font-weight: 600; }
 .status.active { background: var(--color-success-bg); color: var(--color-success); }
 .status.inactive { background: var(--color-danger-bg); color: var(--color-danger); }
-.row-actions { display: flex; justify-content: flex-end; }
+.row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .row-action { min-height: 2.75rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius); background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.row-action.secondary { border-color: var(--color-border-strong); color: var(--color-text); }
 .row-action:hover { background: var(--color-primary-soft); }
+.reset-banner { display: flex; justify-content: space-between; align-items: start; gap: var(--space-4); flex-wrap: wrap; padding: var(--card-padding); border: 1px solid var(--color-warning); border-radius: var(--radius-xl); background: var(--color-warning-bg); }
+.reset-banner h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
+.reset-banner p { margin: 0 0 var(--space-2); }
+.reset-secret code { display: inline-block; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--color-surface); border: 1px solid var(--color-border-strong); font-size: var(--text-lg); font-weight: 700; letter-spacing: 0.04em; user-select: all; }
+.reset-banner-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .dialog-form { display: grid; gap: var(--space-4); }
 .dialog-copy { margin: 0; font-size: var(--text-sm); }
 .check-field { display: flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; }

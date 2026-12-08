@@ -12,7 +12,7 @@ const links = [
     <header :class="$style.header">
       <NuxtLink to="/voter" :class="$style.brand">
         <span :class="$style.brandMark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 12 2 2 4-4" /><rect x="3" y="4" width="18" height="16" rx="2" /></svg>
+          <img src="/logo-mark.webp" alt="" width="24" height="24">
         </span>
         <span :class="$style.brandText">{{ config.public.appName }}<small>Portal pemilih</small></span>
       </NuxtLink>
@@ -45,7 +45,8 @@ const links = [
   flex-wrap: wrap;
 }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; color: var(--color-primary-strong); text-decoration: none; line-height: 1.1; }
-.brandMark { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 0.55rem; background: var(--color-primary); color: #fff; flex-shrink: 0; }
+.brandMark { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 0.6rem; background: #fff; border: 1px solid var(--color-border); padding: 0.2rem; flex-shrink: 0; }
+.brandMark img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .brandText { display: flex; flex-direction: column; font-size: 1.05rem; line-height: 1.1; }
 .brandText small { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin-top: 0.2rem; }
 .nav { display: flex; gap: var(--space-2); }

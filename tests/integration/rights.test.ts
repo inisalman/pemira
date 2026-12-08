@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { closePool } from '../../database/db'
 import { buildDefaultRights, applyRightsChanges, rightsDashboard } from '../../server/services/elections/rights'
-import { upsertVoter } from '../../server/services/identity/voters'
+import { upsertVoter, listVoters } from '../../server/services/identity/voters'
 import { createElection } from '../../server/services/elections/elections'
 import { seedFresh } from './seed-support'
 import { verifyPassword } from '../../server/utils/password'
@@ -49,8 +49,9 @@ describe('voter registry (P4-01/P4-04)', () => {
   it('upsert creates then updates without duplicating identifiers', async () => {
     const input = { voterType: 'STUDENT' as const, identifierType: 'NIM' as const, identifierValue: '21101152610086', name: 'Uji Satu', departmentCode: 'KEP', activeStatus: true, password: 'uji-password' }
     const first = await upsertVoter({ actorId: 'a', input })
-    expect(first.action).toBe('UPDATED' as never) // ON CONFLICT … RETURNING marks UPDATE even on first insert in current impl
+    expect(first.action).toBe('CREATED')
     const second = await upsertVoter({ actorId: 'a', input: { ...input, name: 'Uji Satu Baru' } })
+    expect(second.action).toBe('UPDATED')
     const { rows } = await pool.query<{ name: string }>('SELECT name FROM voters WHERE identifier_value=$1', ['21101152610086'])
     expect(rows).toHaveLength(1)
     expect(rows[0].name).toBe('Uji Satu Baru')
@@ -60,6 +61,8 @@ describe('voter registry (P4-01/P4-04)', () => {
     )
     expect(account.rows).toHaveLength(1)
     expect(await verifyPassword(account.rows[0].password_hash, input.password)).toBe(true)
+    const listed = await listVoters({ search: input.identifierValue, page: 1, pageSize: 10 })
+    expect(listed.items[0]?.userId).toBeTruthy()
     void second
   })
 
@@ -83,7 +86,15 @@ describe('voter registry (P4-01/P4-04)', () => {
 })
 
 describe('default rights (P4-06)', () => {
-  it('rolls all active voters and grants scoped defaults', async () => {
+  it('rolls all active voters and grants scoped defaults (department lecturers also get Hima)', async () => {
+    const deptLecturer = await upsertVoter({
+      actorId: 'a',
+      input: { voterType: 'LECTURER', identifierType: 'NIP_LOCAL', identifierValue: '198001010001', name: 'Dosen KEP', departmentCode: 'KEP', activeStatus: true, password: 'dosen-password' },
+    })
+    const otherLecturer = await upsertVoter({
+      actorId: 'a',
+      input: { voterType: 'LECTURER', identifierType: 'NIP_LOCAL', identifierValue: '198001010002', name: 'Dosen OTHER', departmentCode: 'OTHER', activeStatus: true, password: 'dosen-password' },
+    })
     const built = await buildDefaultRights({ actorId: 'a', electionId })
     expect(built.rolled).toBeGreaterThan(0)
     const { rows } = await pool.query<{ rights_per_voter: string }>(
@@ -93,8 +104,23 @@ describe('default rights (P4-06)', () => {
          WHERE vr.election_id = $1 GROUP BY roll_entry_id
        ) t`, [electionId],
     )
-    // Default contests grant the global BEM/MPM contests plus the voter's department contests.
     expect(Number(rows[0].rights_per_voter)).toBeGreaterThan(0)
+    const deptRights = await pool.query<{ code: string }>(
+      `SELECT c.code FROM voting_rights vr
+       JOIN voter_roll_entries r ON r.id = vr.roll_entry_id
+       JOIN contests c ON c.id = vr.contest_id
+       WHERE r.election_id = $1 AND r.voter_id = $2 ORDER BY c.code`,
+      [electionId, deptLecturer.id],
+    )
+    expect(deptRights.rows.map((r) => r.code)).toEqual(['BEM', 'HIMA_KEP_CHAIR', 'HIMA_KEP_VICE', 'MPM'])
+    const otherRights = await pool.query<{ code: string }>(
+      `SELECT c.code FROM voting_rights vr
+       JOIN voter_roll_entries r ON r.id = vr.roll_entry_id
+       JOIN contests c ON c.id = vr.contest_id
+       WHERE r.election_id = $1 AND r.voter_id = $2 ORDER BY c.code`,
+      [electionId, otherLecturer.id],
+    )
+    expect(otherRights.rows.map((r) => r.code)).toEqual(['BEM', 'MPM'])
     void built
   })
 
@@ -171,10 +197,17 @@ describe('admin grants/revokes (P4-07/P4-08)', () => {
     })).rejects.toMatchObject({ code: 'STATE_INVALID' })
   })
 
-  it('dashboard reports per-contest numbers (P4-06)', async () => {
+  it('dashboard reports non-negative per-contest numbers including BEM/MPM (P4-06)', async () => {
     await buildDefaultRights({ actorId: 'a', electionId })
     const dash = await rightsDashboard(electionId)
     expect(dash.length).toBe(10)
-    expect(Number(dash[0].granted)).toBeGreaterThanOrEqual(0)
+    for (const row of dash) {
+      expect(Number(row.granted)).toBeGreaterThanOrEqual(0)
+      expect(Number(row.refused)).toBeGreaterThanOrEqual(0)
+    }
+    const bem = dash.find((r) => r.code === 'BEM')
+    expect(bem).toBeDefined()
+    expect(Number(bem!.granted)).toBeGreaterThan(0)
+    expect(Number(bem!.refused)).toBe(0)
   })
 })

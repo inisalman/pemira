@@ -50,7 +50,8 @@ format — isi NILAI hanya di panel/secret store VPS, bukan di repo):
 
 - **`NUXT_TRUSTED_PROXY_COUNT` harus cocok dengan topologi proxy.**
   - `0` (default) = app terekspos langsung; `X-Forwarded-For` diabaikan (anti-spoof).
-  - `1` = satu proxy tepercaya (umum: EasyPanel/nginx yang terminasi TLS).
+  - `1` = satu proxy tepercaya (umum: EasyPanel/nginx yang terminasi TLS langsung).
+  - `2` = dua proxy tepercaya (misal Cloudflare orange-cloud → EasyPanel/Traefik).
   - Jika app di belakang proxy tapi dibiarkan `0`, SEMUA request terlihat dari
     IP proxy yang sama → rate-limit IP bisa salah mengunci seluruh kampus.
   - Jika terlalu tinggi, klien bisa men-spoof IP untuk melewati rate-limit.

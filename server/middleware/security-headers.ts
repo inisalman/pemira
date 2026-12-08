@@ -15,7 +15,8 @@ import type { H3Event } from 'h3'
  *   critical CSS) plus fonts.googleapis.com (landing typography).
  * - font-src allows fonts.gstatic.com (Google Fonts binaries).
  * - connect-src allows cloudflareinsights.com (beacon reporting endpoint).
- * - img-src allows data: for the inline SVG/photo fallbacks.
+ * - img-src allows data: (inline SVG fallbacks) and blob: (client-side candidate
+ *   photo previews before upload).
  * - frame-ancestors 'none' blocks clickjacking of the voting pages.
  * - object-src 'none' and base-uri 'self' close common injection vectors.
  */
@@ -23,7 +24,7 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "img-src 'self' data:",
+  "img-src 'self' data: blob:",
   "font-src 'self' data: https://fonts.gstatic.com",
   "connect-src 'self' https://cloudflareinsights.com",
   "object-src 'none'",

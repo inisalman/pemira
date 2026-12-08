@@ -1,5 +1,21 @@
 export function electionStatus(status: string): string {
-  return ({ READY: 'Belum dibuka', OPEN: 'Pemilihan dibuka', PAUSED: 'Pemilihan dijeda', CLOSED: 'Pemilihan ditutup', PUBLISHED: 'Hasil telah ditetapkan' } as Record<string, string>)[status] ?? 'Belum tersedia'
+  return ({
+    DRAFT: 'Draft',
+    READY: 'Belum dibuka',
+    OPEN: 'Pemilihan dibuka',
+    PAUSED: 'Pemilihan dijeda',
+    CLOSED: 'Pemilihan ditutup',
+    PUBLISHED: 'Hasil telah ditetapkan',
+    ARCHIVED: 'Diarsipkan',
+  } as Record<string, string>)[status] ?? 'Belum tersedia'
+}
+
+export function toLocalDateTimeInput(value: string | null): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
 
 export function electionDate(value: string | null): string {

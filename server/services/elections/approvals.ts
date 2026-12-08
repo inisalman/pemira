@@ -3,7 +3,7 @@ import { apiError } from '../../utils/errors'
 import { getPool } from '../../../database/db'
 import { recordAuditEvent } from '../audit/audit'
 import { transitionElection } from './elections'
-import type { ElectionStatus } from './state'
+import { requireTransition, type ElectionStatus } from './state'
 
 /**
  * Two-account proposal/approval per SDD sections 3/4 and D-10 (TASKLIST P3-06).
@@ -48,14 +48,29 @@ export async function proposeAction(opts: {
   if (!election) apiError('NOT_FOUND', 'Periode tidak ditemukan.')
 
   const needsApproval = opts.kind !== 'OPEN' // opening scheduled transitions handled separately
+  if (opts.kind === 'OPEN' && election.status !== 'READY') {
+    apiError('STATE_INVALID', 'Pembukaan voting hanya dari status READY.')
+  }
   if (opts.kind === 'RECOVER' && election.status !== 'PAUSED') {
     apiError('STATE_INVALID', 'Pemulihan hanya dari PAUSED.')
   }
-  if (opts.kind === 'CLOSE_EARLY' && election.status !== 'OPEN') {
-    apiError('STATE_INVALID', 'Penutupan awal hanya saat OPEN.')
+  if (opts.kind === 'CLOSE_EARLY' && !['OPEN', 'PAUSED'].includes(election.status)) {
+    apiError('STATE_INVALID', 'Penutupan awal hanya saat OPEN atau PAUSED.')
   }
-  if (opts.kind === 'PUBLISH' && election.status !== 'CLOSED') {
-    apiError('STATE_INVALID', 'Publikasi hanya saat CLOSED.')
+  if (opts.kind === 'PUBLISH') {
+    if (election.status !== 'CLOSED') {
+      apiError('STATE_INVALID', 'Publikasi hanya saat CLOSED.')
+    }
+    const { rows: snaps } = await pool.query<{ version: number }>(
+      'SELECT version FROM result_snapshots WHERE election_id = $1 ORDER BY version DESC LIMIT 1',
+      [opts.electionId],
+    )
+    if (!snaps[0]) {
+      apiError('STATE_INVALID', 'Buat snapshot resmi terlebih dahulu di halaman Laporan sebelum mengajukan publikasi.')
+    }
+  }
+  if (opts.kind === 'ARCHIVE' && election.status !== 'PUBLISHED') {
+    apiError('STATE_INVALID', 'Pengarsipan hanya saat PUBLISHED.')
   }
 
   const id = randomUUID()
@@ -103,13 +118,40 @@ export async function approveAction(opts: { approverId: string; actionId: string
       apiError('FORBIDDEN', 'Pengusul tidak dapat menyetujui usulan sendiri.')
     }
     // Recheck config version at approval time (SDD T-08).
-    const { rows: eRows } = await client.query<{ config_version: number; status: string }>(
+    const { rows: eRows } = await client.query<{ config_version: number; status: ElectionStatus }>(
       'SELECT config_version, status FROM elections WHERE id = $1 FOR UPDATE', [action.election_id],
     )
     const election = eRows[0]
     if (!election) apiError('NOT_FOUND', 'Periode tidak ditemukan.')
     if (election.config_version !== action.config_version) {
       apiError('VERSION_STALE', 'Versi konfigurasi berubah; usulan tidak berlaku.')
+    }
+
+    const kind = action.type as ActionKind
+    const targetStatus = ACTION_TO_STATUS[kind]
+    if (targetStatus) {
+      requireTransition(election.status, targetStatus)
+      if (kind === 'PUBLISH') {
+        const { rows: snaps } = await client.query<{ id: string }>(
+          'SELECT id FROM result_snapshots WHERE election_id = $1 ORDER BY version DESC LIMIT 1 FOR UPDATE',
+          [action.election_id],
+        )
+        if (!snaps[0]) {
+          apiError('STATE_INVALID', 'Snapshot resmi belum dibuat; buat snapshot terlebih dahulu sebelum mempublikasikan.')
+        }
+        await client.query(
+          'UPDATE result_snapshots SET published_at = clock_timestamp() WHERE id = $1',
+          [snaps[0].id],
+        )
+      }
+      await client.query('UPDATE elections SET status = $2 WHERE id = $1', [action.election_id, targetStatus])
+      await recordAuditEvent(client, {
+        actorId: opts.approverId,
+        electionId: action.election_id,
+        action: `ADMIN_STATUS_${targetStatus}`,
+        target: action.election_id,
+        changes: { from: election.status, to: targetStatus, reason: kind === 'ARCHIVE' ? 'Diarsipkan' : `Disetujui aksi ${kind}` },
+      })
     }
 
     await recordAuditEvent(client, {
@@ -124,34 +166,13 @@ export async function approveAction(opts: { approverId: string; actionId: string
       [opts.actionId, opts.approverId],
     )
     await client.query('COMMIT')
+    return { status: 'APPROVED' }
   } catch (err) {
     await client.query('ROLLBACK')
     throw err
   } finally {
     client.release()
   }
-
-  // Perform the actual transition after approval commit.
-  const { rows } = await pool.query<{ type: string; election_id: string }>(
-    'SELECT type, election_id FROM admin_actions WHERE id = $1', [opts.actionId],
-  )
-  const kind = rows[0]?.type as ActionKind
-  if (kind === 'RECOVER' || kind === 'CLOSE_EARLY' || kind === 'PUBLISH') {
-    await transitionElection({
-      actorId: opts.approverId,
-      electionId: (await pool.query<{ election_id: string }>('SELECT election_id FROM admin_actions WHERE id = $1', [opts.actionId])).rows[0]?.election_id ?? '',
-      to: ACTION_TO_STATUS[kind],
-      reason: `Disetujui aksi ${kind}`,
-    })
-  } else if (kind === 'ARCHIVE') {
-    await transitionElection({
-      actorId: opts.approverId,
-      electionId: (await pool.query<{ election_id: string }>('SELECT election_id FROM admin_actions WHERE id = $1', [opts.actionId])).rows[0]?.election_id ?? '',
-      to: 'ARCHIVED',
-      reason: 'Diarsipkan',
-    })
-  }
-  return { status: 'APPROVED' }
 }
 
 export async function rejectAction(opts: { approverId: string; actionId: string }) {

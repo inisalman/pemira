@@ -19,14 +19,27 @@ const form = reactive({ number: '1', chair: '', viceChair: '', motto: '', vision
 const selectedFile = ref<File | null>(null)
 const photoPreview = ref('')
 
+const selectedElection = computed(() => elections.value.find(election => election.id === electionId.value) ?? null)
+const isDraft = computed(() => selectedElection.value?.status === 'DRAFT')
 const selectedContest = computed(() => contests.value.find(contest => contest.id === selectedContestId.value) ?? null)
 const isPair = computed(() => selectedContest.value?.optionType === 'PAIR')
+
+function setPhotoPreview(next: string) {
+  if (photoPreview.value.startsWith('blob:')) URL.revokeObjectURL(photoPreview.value)
+  photoPreview.value = next
+}
+
+function closeDialog() {
+  dialogOpen.value = false
+  selectedFile.value = null
+  setPhotoPreview('')
+}
 
 async function loadElections() {
   try {
     const result = await request<{ elections: Election[] }>('/api/v1/admin/elections')
-    elections.value = result.elections.filter(election => election.status === 'DRAFT')
-    electionId.value = elections.value[0]?.id ?? ''
+    elections.value = result.elections
+    electionId.value = elections.value.find(election => election.status === 'DRAFT')?.id ?? elections.value[0]?.id ?? ''
     if (electionId.value) await loadCandidates()
   } catch (cause) { error.value = apiErrorMessage(cause) }
 }
@@ -43,22 +56,29 @@ async function loadCandidates() {
 }
 
 function newCandidate(contest: Contest) {
-  selectedContestId.value = contest.id; editingId.value = null; selectedFile.value = null; photoPreview.value = ''; Object.assign(form, { number: String(contest.options.length + 1), chair: '', viceChair: '', motto: '', vision: '', mission: '', programs: '' }); dialogOpen.value = true
+  if (!isDraft.value) return
+  selectedContestId.value = contest.id; editingId.value = null; selectedFile.value = null; setPhotoPreview(''); Object.assign(form, { number: String(contest.options.length + 1), chair: '', viceChair: '', motto: '', vision: '', mission: '', programs: '' }); dialogOpen.value = true
 }
 
 function editCandidate(option: Option, contest: Contest) {
+  if (!isDraft.value) return
   selectedContestId.value = contest.id; editingId.value = option.id
-  selectedFile.value = null; photoPreview.value = option.photoKey ? `/api/v1/public/candidate-photos/${encodeURIComponent(option.photoKey)}` : ''
-  const chair = option.members.find(member => member.position === 'CHAIR')?.name ?? ''
-  const viceChair = option.members.find(member => member.position === 'VICE_CHAIR')?.name ?? ''
+  selectedFile.value = null; setPhotoPreview(option.photoKey ? `/api/v1/public/candidate-photos/${encodeURIComponent(option.photoKey)}` : '')
+  const chair = contest.optionType === 'PAIR'
+    ? (option.members.find(member => member.position === 'CHAIR')?.name ?? '')
+    : (option.members[0]?.name ?? '')
+  const viceChair = contest.optionType === 'PAIR'
+    ? (option.members.find(member => member.position === 'VICE_CHAIR')?.name ?? '')
+    : ''
   Object.assign(form, { number: String(option.number), chair, viceChair, motto: option.motto ?? '', vision: option.vision ?? '', mission: option.mission ?? '', programs: option.programs ?? '' }); dialogOpen.value = true
 }
 
 async function saveCandidate() {
   const contest = selectedContest.value
-  if (!contest) return
+  if (!contest || !isDraft.value) return
   error.value = ''; notice.value = ''
   if (!form.chair.trim() || (isPair.value && !form.viceChair.trim())) { error.value = isPair.value ? 'Nama ketua dan wakil wajib diisi.' : 'Nama calon wajib diisi.'; return }
+  if (selectedFile.value && selectedFile.value.size > 5 * 1024 * 1024) { error.value = 'Ukuran foto maksimal 5 MB.'; return }
   saving.value = true
   try {
     const members: Member[] = isPair.value ? [{ name: form.chair.trim(), position: 'CHAIR' }, { name: form.viceChair.trim(), position: 'VICE_CHAIR' }] : [{ name: form.chair.trim(), position: contest.office === 'VICE_CHAIR' ? 'VICE_CHAIR' : 'CHAIR' }]
@@ -68,7 +88,7 @@ async function saveCandidate() {
       : await request<{ id: string }>(`/api/v1/admin/contests/${encodeURIComponent(contest.id)}/options`, body)
     const optionId = editingId.value ?? result.id
     if (selectedFile.value && optionId) await uploadPhoto(optionId)
-    dialogOpen.value = false; notice.value = editingId.value ? 'Data calon diperbarui.' : 'Calon ditambahkan.'; await loadCandidates()
+    closeDialog(); notice.value = editingId.value ? 'Data calon diperbarui.' : 'Calon ditambahkan.'; await loadCandidates()
   } catch (cause) { error.value = apiErrorMessage(cause) }
   finally { saving.value = false }
 }
@@ -76,7 +96,7 @@ async function saveCandidate() {
 function onPhotoChange(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0] ?? null
   selectedFile.value = file
-  photoPreview.value = file ? URL.createObjectURL(file) : ''
+  setPhotoPreview(file ? URL.createObjectURL(file) : '')
 }
 
 async function uploadPhoto(optionId: string) {
@@ -87,27 +107,29 @@ async function uploadPhoto(optionId: string) {
 
 watch(electionId, () => { if (electionId.value) void loadCandidates() })
 onMounted(loadElections)
+onBeforeUnmount(() => setPhotoPreview(''))
 </script>
 
 <template>
   <section class="admin-page admin-candidates">
     <PageHeader kicker="Data calon" title="Kandidat pemilihan" lead="Masukkan pasangan dan calon individu sebelum periode dikunci." icon="users">
       <template #actions>
-        <label class="period-select">Periode<select v-model="electionId"><option value="" disabled>Pilih periode DRAFT</option><option v-for="election in elections" :key="election.id" :value="election.id">{{ election.name }}</option></select></label>
+        <label class="period-select">Periode<select v-model="electionId"><option value="" disabled>Pilih periode</option><option v-for="election in elections" :key="election.id" :value="election.id">{{ election.name }} · {{ election.status }}</option></select></label>
       </template>
     </PageHeader>
     <AppAlert v-if="error" kind="error" :message="error" /><AppAlert v-if="notice" kind="success" :message="notice" />
+    <AppAlert v-if="selectedElection && !isDraft" kind="info" :message="`Periode berstatus ${electionStatus(selectedElection.status)}. Perubahan kandidat hanya diizinkan saat DRAFT.`" />
     <div v-if="loading" role="status" class="state">Memuat kontes…</div>
-    <AppEmptyState v-else-if="!electionId" icon="calendar" title="Belum ada periode DRAFT" description="Buat periode terlebih dahulu sebelum menambahkan kandidat." />
+    <AppEmptyState v-else-if="!electionId" icon="calendar" title="Belum ada periode" description="Buat periode terlebih dahulu sebelum menambahkan kandidat." />
     <AppEmptyState v-else-if="!contests.length" icon="users" title="Belum ada kontes" description="Periode ini belum memiliki kontes. Tambahkan kontes pada menu Periode." />
     <div v-else class="contest-list">
       <article v-for="contest in contests" :key="contest.id" class="contest" :class="{ selected: contest.id === selectedContestId }">
-        <header class="contest-header"><div><p class="contest-code">{{ contest.code }}<span v-if="contest.departmentCode"> · {{ contest.departmentCode }}</span></p><h2>{{ contest.title }}</h2><p class="meta">{{ contest.optionType === 'PAIR' ? 'Setiap opsi berisi ketua dan wakil.' : `Calon ${contest.office === 'CHAIR' ? 'ketua' : 'wakil'} berdiri sendiri.` }}</p></div><AppButton variant="secondary" @click="newCandidate(contest)">Tambah calon</AppButton></header>
+        <header class="contest-header"><div><p class="contest-code">{{ contest.code }}<span v-if="contest.departmentCode"> · {{ contest.departmentCode }}</span></p><h2>{{ contest.title }}</h2><p class="meta">{{ contest.optionType === 'PAIR' ? 'Setiap opsi berisi ketua dan wakil.' : `Calon ${contest.office === 'CHAIR' ? 'ketua' : 'wakil'} berdiri sendiri.` }}</p></div><AppButton v-if="isDraft" variant="secondary" @click="newCandidate(contest)">Tambah calon</AppButton></header>
         <div v-if="!contest.options.length" class="empty-options">Belum ada calon untuk kontes ini.</div>
-        <div v-else class="options"><article v-for="option in contest.options" :key="option.id" class="option"><div class="option-number" aria-label="Nomor urut">{{ option.number }}</div><img v-if="option.photoKey" class="option-photo" :src="`/api/v1/public/candidate-photos/${encodeURIComponent(option.photoKey)}`" alt=""><div class="option-copy"><h3>{{ option.members.map(member => member.name).join(' & ') }}</h3><p v-if="option.motto">{{ option.motto }}</p><span class="option-detail">{{ option.vision ? 'Visi terisi' : 'Visi belum diisi' }} · {{ option.photoKey ? 'Foto tersedia' : 'Foto belum diunggah' }}</span></div><AppButton variant="ghost" @click="editCandidate(option, contest)">Edit</AppButton></article></div>
+        <div v-else class="options"><article v-for="option in contest.options" :key="option.id" class="option"><div class="option-number" aria-label="Nomor urut">{{ option.number }}</div><img v-if="option.photoKey" class="option-photo" :src="`/api/v1/public/candidate-photos/${encodeURIComponent(option.photoKey)}`" alt=""><div class="option-copy"><h3>{{ option.members.map(member => member.name).join(' & ') }}</h3><p v-if="option.motto">{{ option.motto }}</p><span class="option-detail">{{ option.vision ? 'Visi terisi' : 'Visi belum diisi' }} · {{ option.photoKey ? 'Foto tersedia' : 'Foto belum diunggah' }}</span></div><AppButton v-if="isDraft" variant="ghost" @click="editCandidate(option, contest)">Edit</AppButton></article></div>
       </article>
     </div>
-    <AppDialog :open="dialogOpen" :title="editingId ? 'Edit kandidat' : 'Tambah kandidat'" confirm-label="Simpan" :loading="saving" @cancel="dialogOpen = false" @confirm="saveCandidate">
+    <AppDialog :open="dialogOpen" :title="editingId ? 'Edit kandidat' : 'Tambah kandidat'" confirm-label="Simpan" :loading="saving" @cancel="closeDialog" @confirm="saveCandidate">
       <form class="candidate-form" @submit.prevent="saveCandidate"><p class="form-note">{{ selectedContest?.title }} · perubahan hanya boleh dilakukan saat DRAFT.</p><AppInput v-model="form.number" label="Nomor urut" type="number" required inputmode="numeric" /><AppInput v-model="form.chair" :label="isPair ? 'Nama ketua' : `Nama calon ${selectedContest?.office === 'VICE_CHAIR' ? 'wakil' : 'ketua'}`" required autocomplete="name" /><AppInput v-if="isPair" v-model="form.viceChair" label="Nama wakil" required autocomplete="name" /><label class="textarea-field">Moto<textarea v-model="form.motto" maxlength="500" rows="2" /></label><label class="textarea-field">Visi<textarea v-model="form.vision" maxlength="2000" rows="3" /></label><label class="textarea-field">Misi<textarea v-model="form.mission" maxlength="2000" rows="3" /></label><label class="textarea-field">Program (opsional)<textarea v-model="form.programs" maxlength="2000" rows="3" /></label><label class="file-field">Foto kandidat<input type="file" accept="image/jpeg,image/png,image/webp" @change="onPhotoChange"><img v-if="photoPreview" class="photo-preview" :src="photoPreview" alt="Pratinjau foto kandidat"></label><p class="photo-note">Foto diproses ulang ke WebP, dibatasi maksimal 1.400px, dan metadata EXIF dihapus.</p></form>
     </AppDialog>
   </section>

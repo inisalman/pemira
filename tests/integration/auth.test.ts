@@ -5,6 +5,8 @@ import { Pool } from 'pg'
 import { hashPassword, verifyPassword, generatePassword } from '../../server/utils/password'
 import { hashToken } from '../../server/utils/session'
 import { redactForLog } from '../../server/utils/log-redaction'
+import { checkLoginRateLimit, recordLoginAttempt } from '../../server/utils/rate-limit'
+import { closePool } from '../../database/db'
 
 /**
  * Auth integration tests (TASKLIST P2-07): same NIM/NIP value distinguished by
@@ -23,6 +25,8 @@ async function migrate() {
 }
 
 beforeAll(async () => {
+  process.env.DATABASE_URL = DB_URL
+  process.env.NUXT_DATABASE_URL = DB_URL
   execSync(`psql "${ADMIN_DB}" -c "CREATE DATABASE ${TEST_DB}"`, { stdio: 'pipe' })
   await migrate()
   pool = new Pool({ connectionString: DB_URL })
@@ -30,6 +34,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await pool?.end()
+  await closePool()
   // best effort: parallel suites may still hold connections past closePool
   try { execSync(`psql "${ADMIN_DB}" -c "DROP DATABASE ${TEST_DB}"`, { stdio: 'pipe' }) } catch { /* lagging pool */ }
 })
@@ -92,7 +97,10 @@ describe('session revocation via credential_version', () => {
 
 describe('reset safety', () => {
   it('password reset does not modify voting rights or participation', async () => {
-    const dept = await pool.query("INSERT INTO departments (id, code, name) VALUES ($1,'KEP','Keperawatan') RETURNING id", [randomUUID()])
+    const dept = await pool.query(
+      "INSERT INTO departments (id, code, name) VALUES ($1,'KEP','Keperawatan') ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name RETURNING id",
+      [randomUUID()],
+    )
     const deptId = dept.rows[0].id
     const voterId = randomUUID()
     await pool.query(
@@ -153,5 +161,28 @@ describe('no plaintext secrets', () => {
     const { rows } = await pool.query<{ password_hash: string }>("SELECT password_hash FROM users WHERE login_identifier='plainchk'")
     expect(rows[0].password_hash).not.toContain(password)
     expect(rows[0].password_hash).toMatch(/^\$argon2/)
+  })
+})
+
+describe('campus NAT login rate limit', () => {
+  it('allows >120 successful logins from the same campus IP without tripping rate limit', async () => {
+    const campusIp = '10.20.30.40'
+    for (let i = 0; i < 130; i++) {
+      await recordLoginAttempt('VOTER', `211000${i}`, campusIp, true)
+    }
+    await expect(checkLoginRateLimit('VOTER', '21109999', campusIp)).resolves.toBeUndefined()
+  })
+
+  it('blocks >=120 failed logins from the same IP and >=10 failed logins on one account', async () => {
+    const attackerIp = '198.51.100.7'
+    for (let i = 0; i < 10; i++) {
+      await recordLoginAttempt('VOTER', 'target-nim', attackerIp, false)
+    }
+    await expect(checkLoginRateLimit('VOTER', 'target-nim', '198.51.100.8')).rejects.toMatchObject({ code: 'RATE_LIMITED' })
+
+    for (let i = 10; i < 120; i++) {
+      await recordLoginAttempt('VOTER', `other-${i}`, attackerIp, false)
+    }
+    await expect(checkLoginRateLimit('VOTER', 'brand-new-nim', attackerIp)).rejects.toMatchObject({ code: 'RATE_LIMITED' })
   })
 })

@@ -91,7 +91,7 @@ describe('candidate validation', () => {
   let chairContest: string
 
   beforeAll(async () => {
-    const { id } = await createElection({ actorId: 'a', name: 'Candidates Test' })
+    const { id } = await createElection({ actorId: 'a', name: 'Candidates Test', skipDefaultContests: true })
     electionId = id
     const bem = await createContest({ actorId: 'a', electionId, code: 'BEM', title: 'BEM', office: 'PAIR', optionType: 'PAIR' })
     bemContest = bem.id
@@ -162,11 +162,37 @@ describe('readiness and approvals', () => {
     }
   })
 
-  it('incomplete candidates block READY', async () => {
-    const { id: electionId } = await createElection({ actorId: 'a', name: 'Ready Test', startsAt: new Date('2026-11-01T00:00:00Z'), endsAt: new Date('2026-11-02T00:00:00Z') })
-    const result = await checkReadiness(electionId)
-    expect(result.ready).toBe(false)
-    expect(result.problems.join(' ')).toContain('10')
+  it('empty contests or incomplete candidates block READY; < 10 complete contests allowed', async () => {
+    const { id: emptyId } = await createElection({ actorId: 'a', name: 'Empty Test', startsAt: new Date('2026-11-01T00:00:00Z'), endsAt: new Date('2026-11-02T00:00:00Z'), skipDefaultContests: true })
+    const emptyCheck = await checkReadiness(emptyId)
+    expect(emptyCheck.ready).toBe(false)
+    expect(emptyCheck.problems.join(' ')).toContain('Belum ada kontes')
+
+    const { id: partialId } = await createElection({ actorId: 'a', name: 'Partial Test', startsAt: new Date('2026-11-01T00:00:00Z'), endsAt: new Date('2026-11-02T00:00:00Z'), skipDefaultContests: true })
+    const bem = await createContest({ actorId: 'a', electionId: partialId, code: 'BEM', title: 'BEM', office: 'PAIR', optionType: 'PAIR' })
+    const opt = await createCandidateOption({
+      actorId: 'a', contestId: bem.id, number: 1,
+      members: [{ name: 'Ketua', position: 'CHAIR' }, { name: 'Wakil', position: 'VICE_CHAIR' }],
+      motto: 'm', vision: 'v', mission: 'mi',
+    })
+    // Photo missing still blocks READY
+    expect((await checkReadiness(partialId)).ready).toBe(false)
+    await pool.query('UPDATE candidate_options SET photo_key = $1 WHERE id = $2', ['test-photo.webp', opt.id])
+    // 1 complete contest + valid schedule can be marked READY without requiring all 10
+    const readyCheck = await checkReadiness(partialId)
+    expect(readyCheck.ready).toBe(true)
+    expect(readyCheck.problems).toEqual([])
+  })
+
+  it('CLOSE_EARLY is allowed from PAUSED and executes atomically on approval', async () => {
+    const { id: electionId } = await createElection({ actorId: 'a', name: 'Pause Close Test' })
+    await pool.query("UPDATE elections SET status='OPEN' WHERE id=$1", [electionId])
+    await emergencyPause({ actorId: 'pauser', electionId, reason: 'insiden jaringan' })
+    const closeProposal = await proposeAction({ actorId: 'proposer1', electionId, kind: 'CLOSE_EARLY' })
+    expect(closeProposal.requiresApproval).toBe(true)
+    await approveAction({ approverId: 'approver1', actionId: closeProposal.id })
+    const { rows } = await pool.query<{ status: string }>('SELECT status FROM elections WHERE id = $1', [electionId])
+    expect(rows[0]?.status).toBe('CLOSED')
   })
 
   it('self-approval rejected; stale version rejected', async () => {

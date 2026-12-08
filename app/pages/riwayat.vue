@@ -20,7 +20,8 @@ const MONTHS_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep'
 
 function tanggalID(iso: string) {
   const [y, m, d] = iso.split('-').map(Number)
-  return `${d} ${MONTHS_ID[m - 1]} ${y}`
+  if (!y || !m || !d) return iso
+  return `${d} ${MONTHS_ID[m - 1] ?? ''} ${y}`.trim()
 }
 function statLabel(value: number, singular: string, plural: string) {
   return `${value} ${value === 1 ? singular : plural}`

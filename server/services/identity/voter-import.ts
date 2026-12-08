@@ -35,6 +35,8 @@ type RowError = { row: number; code: string; message: string }
 export async function buildVoterTemplateXlsx(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook()
   const ws = wb.addWorksheet('DATA')
+  ws.getColumn(3).numFmt = '@'
+  ws.getColumn(6).numFmt = '@'
   ws.addRow(REQUIRED_COLUMNS as unknown as string[]).commit()
   ws.addRow(['STUDENT', 'NIM', '21101152610086', 'CONTOH - Nama Mahasiswa', 'KEP', 'contohPassword123']).commit()
   ws.addRow(['LECTURER', 'NIP_LOCAL', '197512342005011005', 'CONTOH - Nama Dosen', 'KEB', 'contohPassword456']).commit()
@@ -196,30 +198,53 @@ export async function commitVoterImport(actorId: string, event: H3Event) {
   const { rows: parsed_, errors } = await parseVoterWorkbook(file)
   if (errors.length > 0) apiError('VALIDATION_ERROR', 'Berkas berubah sejak validasi; ulangi validasi.')
 
+  // Pre-hash passwords for voters without an existing login account BEFORE
+  // opening the DB transaction so long Argon2id work never holds a pooled
+  // connection or locks rows for tens of seconds on 600-voter imports.
+  // hashPassword already bounds concurrency via HashSemaphore(2).
+  const { rows: existingUsers } = await pool.query<{ identifier_type: string; identifier_value: string }>(
+    'SELECT v.identifier_type, v.identifier_value FROM users u JOIN voters v ON v.id = u.voter_id',
+  )
+  const existingKeys = new Set(existingUsers.map((r) => `${r.identifier_type}:${r.identifier_value}`))
+  const toHash = new Map<string, string>()
+  for (const pr of parsed_) {
+    const key = `${pr.input.identifierType}:${pr.input.identifierValue}`
+    if (!existingKeys.has(key) && !toHash.has(key)) {
+      toHash.set(key, pr.input.password)
+    }
+  }
+  const precomputedHashes = new Map<string, string>()
+  await Promise.all(
+    [...toHash.entries()].map(async ([key, password]) => {
+      precomputedHashes.set(key, await hashPassword(password))
+    }),
+  )
+
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
     const counts = { added: 0, updated: 0, skipped: 0, accountsCreated: 0 }
     for (const pr of parsed_) {
-      const res = await client.query<{ id: string; action: string }>(
+      const res = await client.query<{ id: string; inserted: boolean }>(
         `INSERT INTO voters (id, voter_type, identifier_type, identifier_value, name, department_id, active_status)
          SELECT $1, $2, $3, $4, $5, d.id, TRUE FROM departments d WHERE d.code = $6
          ON CONFLICT (identifier_type, identifier_value) DO UPDATE
            SET name = EXCLUDED.name, department_id = EXCLUDED.department_id, active_status = TRUE
          WHERE voters.voter_type = EXCLUDED.voter_type
-         RETURNING id, 'UPDATED' AS action`,
+         RETURNING id, (xmax = 0) AS inserted`,
         [randomUUID(), pr.input.voterType, pr.input.identifierType, pr.input.identifierValue, pr.input.name, pr.input.departmentCode],
       )
       if (!res.rows[0]) counts.skipped++ // unknown department or type mismatch
       else {
-        if (res.rows[0].action === 'UPDATED') counts.updated++
-        else counts.added++
+        if (res.rows[0].inserted) counts.added++
+        else counts.updated++
         const existingAccount = await client.query<{ id: string }>(
           'SELECT id FROM users WHERE voter_id = $1 FOR UPDATE',
           [res.rows[0].id],
         )
         if (!existingAccount.rows[0]) {
-          const passwordHash = await hashPassword(pr.input.password)
+          const key = `${pr.input.identifierType}:${pr.input.identifierValue}`
+          const passwordHash = precomputedHashes.get(key) ?? await hashPassword(pr.input.password)
           await client.query(
             `INSERT INTO users (id, login_kind, login_identifier, password_hash, voter_id)
              VALUES ($1, $2, $3, $4, $5)`,

@@ -17,8 +17,58 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 const notice = ref('')
-const columns = [{ key: 'name', label: 'Nama periode' }, { key: 'status', label: 'Status' }, { key: 'starts', label: 'Mulai' }, { key: 'ends', label: 'Selesai' }]
-const rows = computed(() => elections.value.map(election => ({ id: election.id, name: election.name, status: electionStatus(election.status), starts: electionDate(election.startsAt), ends: electionDate(election.endsAt) })))
+const columns = [
+  { key: 'name', label: 'Nama periode' },
+  { key: 'status', label: 'Status' },
+  { key: 'starts', label: 'Mulai' },
+  { key: 'ends', label: 'Selesai' },
+  { key: 'actions', label: 'Aksi', align: 'end' as const },
+]
+const rows = computed(() => elections.value.map(election => ({
+  id: election.id,
+  rawStatus: election.status,
+  raw: election,
+  name: election.name,
+  status: electionStatus(election.status),
+  starts: electionDate(election.startsAt),
+  ends: electionDate(election.endsAt),
+})))
+const editOpen = ref(false)
+const editSaving = ref(false)
+const editError = ref('')
+const editForm = reactive({ id: '', name: '', startsAt: '', endsAt: '' })
+
+function openEdit(election: Election) {
+  editError.value = ''
+  Object.assign(editForm, {
+    id: election.id,
+    name: election.name,
+    startsAt: toLocalDateTimeInput(election.startsAt),
+    endsAt: toLocalDateTimeInput(election.endsAt),
+  })
+  editOpen.value = true
+}
+
+async function saveEdit() {
+  editError.value = ''
+  if (editForm.name.trim().length < 3) { editError.value = 'Nama periode minimal 3 karakter.'; return }
+  if (editForm.startsAt && editForm.endsAt && new Date(editForm.endsAt) <= new Date(editForm.startsAt)) {
+    editError.value = 'Waktu selesai harus setelah waktu mulai.'
+    return
+  }
+  editSaving.value = true
+  try {
+    await request(`/api/v1/admin/elections/${encodeURIComponent(editForm.id)}`, {
+      name: editForm.name.trim(),
+      startsAt: toDate(editForm.startsAt),
+      endsAt: toDate(editForm.endsAt),
+    }, { method: 'PATCH' })
+    editOpen.value = false
+    notice.value = 'Nama dan jadwal periode diperbarui.'
+    await load()
+  } catch (cause) { editError.value = apiErrorMessage(cause) }
+  finally { editSaving.value = false }
+}
 async function load() {
   loading.value = true; error.value = ''
   try { elections.value = (await request<{ elections: Election[] }>('/api/v1/admin/elections')).elections }
@@ -124,7 +174,22 @@ onMounted(load)
       </div>
     </form>
     <div v-if="loading" role="status">Memuat periode…</div>
-    <AppTable v-else :columns="columns" :rows="rows" empty-message="Belum ada periode. Buat periode pertama di formulir ini." />
+    <AppTable v-else :columns="columns" :rows="rows" empty-message="Belum ada periode. Buat periode pertama di formulir ini.">
+      <template #cell-actions="{ row }">
+        <button v-if="row.rawStatus === 'DRAFT'" class="row-action" type="button" @click="openEdit(row.raw as Election)">Edit jadwal</button>
+        <span v-else class="muted-cell">Terkunci</span>
+      </template>
+    </AppTable>
+    <AppDialog :open="editOpen" title="Edit periode & jadwal" confirm-label="Simpan perubahan" :loading="editSaving" @cancel="editOpen = false" @confirm="saveEdit">
+      <form class="edit-dialog-form" @submit.prevent="saveEdit">
+        <AppAlert v-if="editError" kind="error" :message="editError" />
+        <AppInput v-model="editForm.name" label="Nama periode" required />
+        <div class="dates">
+          <label>Mulai <input v-model="editForm.startsAt" type="datetime-local" :disabled="editSaving"></label>
+          <label>Selesai <input v-model="editForm.endsAt" type="datetime-local" :disabled="editSaving"></label>
+        </div>
+      </form>
+    </AppDialog>
 
     <div class="contest-panel">
       <h2>Kontes</h2>
@@ -182,6 +247,10 @@ onMounted(load)
 .hint-inline { font-weight: 400; color: var(--color-text-muted); }
 .state { padding: var(--space-6) var(--space-4); text-align: center; background: var(--color-surface); border: 1px dashed var(--color-border); border-radius: var(--radius); color: var(--color-text-muted); }
 .contest-form button { align-self: end; }
+.row-action { min-height: 2.5rem; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius); background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.row-action:hover { background: var(--color-primary-soft); }
+.muted-cell { color: var(--color-text-muted); font-size: var(--text-sm); }
+.edit-dialog-form { display: grid; gap: var(--space-4); }
 @media (max-width: 64rem) { .contest-form { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 42rem) { .contest-form { grid-template-columns: 1fr; } .contest-form button { width: 100%; } .field select, .period-select select { min-width: 0; width: 100%; } }
 </style>

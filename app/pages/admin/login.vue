@@ -24,7 +24,7 @@ async function login() {
 <template>
   <section :class="$style.wrap">
     <aside :class="$style.aside" aria-hidden="true">
-      <span :class="$style.asideMark"><AppIcon name="settings" :size="26" /></span>
+      <span :class="$style.asideMark"><img src="/logo-pemira.webp" alt="" width="56" height="80"></span>
       <h2 :class="$style.asideTitle">Ruang panitia</h2>
       <p :class="$style.asideLead">Kelola periode, daftar pemilih, kandidat, hak pilih, dan hasil PEMIRA dalam satu ruang kerja.</p>
       <ul :class="$style.points">
@@ -71,7 +71,8 @@ async function login() {
     radial-gradient(26rem 18rem at 110% 0%, #0e6e50 0%, transparent 70%),
     linear-gradient(150deg, var(--color-primary-strong), var(--color-primary));
 }
-.asideMark { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.85rem; background: rgba(255,255,255,0.16); color: #fff; }
+.asideMark { display: grid; place-items: center; width: 4.5rem; height: 5.5rem; padding: 0.45rem; border-radius: 0.9rem; background: rgba(7, 63, 46, 0.72); border: 1px solid rgba(255,255,255,0.2); }
+.asideMark img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .asideTitle { margin: var(--space-2) 0 0; color: #fff; font-size: 1.5rem; }
 .asideLead { margin: 0; color: #e4f1ea; font-size: 0.95rem; }
 .points { display: grid; gap: var(--space-3); margin: var(--space-2) 0 0; padding: 0; list-style: none; }

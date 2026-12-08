@@ -26,6 +26,7 @@ export type VoterUpsert = z.infer<typeof voterUpsertSchema>
 
 export type VoterRow = {
   id: string
+  userId: string | null
   voterType: string
   identifierType: string
   identifierValue: string
@@ -70,7 +71,7 @@ export async function upsertVoter(opts: { actorId: string; input: VoterUpsert })
              active_status = EXCLUDED.active_status
        WHERE voters.voter_type = EXCLUDED.voter_type
        RETURNING id,
-         'UPDATED' AS action`,
+         CASE WHEN xmax = 0 THEN 'CREATED' ELSE 'UPDATED' END AS action`,
       [randomUUID(), ...values],
     )
     if (!rows[0]) {
@@ -141,11 +142,13 @@ export async function listVoters(opts: {
   const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : ''
   const offset = (opts.page - 1) * opts.pageSize
   const { rows } = await pool.query<VoterRow & { total: string }>(
-    `SELECT v.id, v.voter_type AS "voterType", v.identifier_type AS "identifierType",
+    `SELECT v.id, u.id AS "userId", v.voter_type AS "voterType", v.identifier_type AS "identifierType",
             v.identifier_value AS "identifierValue", v.name, v.active_status AS "activeStatus",
             d.code AS "departmentCode", d.name AS "departmentName",
             count(*) OVER ()::text AS total
-     FROM voters v LEFT JOIN departments d ON d.id = v.department_id
+     FROM voters v
+     LEFT JOIN departments d ON d.id = v.department_id
+     LEFT JOIN users u ON u.voter_id = v.id
      ${whereSql}
      ORDER BY v.name, v.identifier_value
      LIMIT ${opts.pageSize} OFFSET ${offset}`,
@@ -154,6 +157,7 @@ export async function listVoters(opts: {
   return {
     items: rows.map(({ total, ...v }) => ({
       id: v.id,
+      userId: v.userId,
       voterType: v.voterType,
       identifierType: v.identifierType,
       identifierValue: v.identifierValue,

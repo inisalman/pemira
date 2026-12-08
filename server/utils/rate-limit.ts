@@ -1,4 +1,5 @@
 import { getPool } from '../../database/db'
+import { apiError } from './errors'
 
 /**
  * Login rate limiting per SDD section 5:
@@ -27,7 +28,7 @@ export async function checkLoginRateLimit(kind: string, identifier: string, ip: 
   }
   const ipHits = await pool.query<{ attempts: string }>(
     `SELECT count(*)::text AS attempts FROM login_attempts
-     WHERE ip_hash = $1 AND occurred_at > clock_timestamp() - interval '${IP_WINDOW_S} seconds'`,
+     WHERE ip_hash = $1 AND success = FALSE AND occurred_at > clock_timestamp() - interval '${IP_WINDOW_S} seconds'`,
     [ip],
   )
   if (Number(ipHits.rows[0]?.attempts ?? 0) >= IP_MAX) {

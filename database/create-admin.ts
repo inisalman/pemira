@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
-import { hashPassword } from '../server/utils/password'
+import { hashPassword } from '../server/utils/password.js'
 
 const [identifier, password] = process.argv.slice(2)
 
@@ -24,7 +24,10 @@ try {
 
     const userId = existing.rows[0]?.id ?? randomUUID()
     if (existing.rowCount) {
-      await client.query('UPDATE users SET password_hash = $1, active = TRUE WHERE id = $2', [passwordHash, userId])
+      await client.query(
+        'UPDATE users SET password_hash = $1, active = TRUE, credential_version = credential_version + 1 WHERE id = $2',
+        [passwordHash, userId],
+      )
     } else {
       await client.query(
         "INSERT INTO users (id, login_kind, login_identifier, password_hash) VALUES ($1, 'ADMIN', $2, $3)",

@@ -1,11 +1,19 @@
 <script setup lang="ts">
 type OptionResult = { optionId: string; number: number; label: string; photoKey: string | null; votes: number; percent: number }
 type ContestResult = { contestId: string; title: string; totalBallots: number; eligible: number; participation: number; options: OptionResult[] }
-type QuickCountPayload = { source: 'QUICK_COUNT'; results: ContestResult[]; updatedAt: string } | { source: 'OFFICIAL'; snapshot: { results?: ContestResult[] } | null }
+type OfficialSnapshot = {
+  version?: number
+  checksum?: string
+  publishedAt?: string | null
+  results?: ContestResult[]
+  totals?: { results?: ContestResult[] }
+}
+type QuickCountPayload = { source: 'QUICK_COUNT'; results: ContestResult[]; updatedAt: string } | { source: 'OFFICIAL'; snapshot: OfficialSnapshot | null }
 
 const route = useRoute()
 const results = ref<ContestResult[]>([])
 const source = ref<'QUICK_COUNT' | 'OFFICIAL' | null>(null)
+const officialMeta = ref<{ version?: number; checksum?: string } | null>(null)
 const updatedAt = ref<Date | null>(null)
 const loading = ref(true)
 const errorMessage = ref('')
@@ -40,11 +48,19 @@ async function loadResults(showLoading = true) {
   try {
     const payload = await $fetch<QuickCountPayload>(`/api/v1/public/quick-count/${encodeURIComponent(electionId())}`)
     source.value = payload.source
-    results.value = payload.source === 'QUICK_COUNT' ? payload.results : payload.snapshot?.results ?? []
-    updatedAt.value = payload.source === 'QUICK_COUNT' ? new Date(payload.updatedAt) : new Date()
+    if (payload.source === 'QUICK_COUNT') {
+      results.value = payload.results
+      officialMeta.value = null
+      updatedAt.value = new Date(payload.updatedAt)
+    } else {
+      results.value = payload.snapshot?.results ?? payload.snapshot?.totals?.results ?? []
+      officialMeta.value = payload.snapshot ? { version: payload.snapshot.version, checksum: payload.snapshot.checksum } : null
+      updatedAt.value = payload.snapshot?.publishedAt ? new Date(payload.snapshot.publishedAt) : new Date()
+    }
     isStale.value = false
     retryDelay = 5_000
-    scheduleRefresh()
+    if (payload.source === 'QUICK_COUNT') scheduleRefresh()
+    else if (refreshTimer) clearTimeout(refreshTimer)
   } catch (error) {
     errorMessage.value = errorText(error)
     isStale.value = results.value.length > 0
@@ -54,7 +70,7 @@ async function loadResults(showLoading = true) {
 }
 function onVisibilityChange() {
   if (document.hidden) { if (refreshTimer) clearTimeout(refreshTimer); return }
-  void loadResults(false)
+  if (source.value !== 'OFFICIAL') void loadResults(false)
 }
 watch(() => route.params.electionId, () => void loadResults(), { immediate: true })
 onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
@@ -66,11 +82,11 @@ onBeforeUnmount(() => { if (refreshTimer) clearTimeout(refreshTimer); document.r
     <header :class="$style.header">
       <div>
         <p :class="$style.eyebrow">Hasil pemilihan</p>
-        <h1 id="quick-count-title">Quick Count</h1>
-        <p :class="$style.description">Perolehan sementara diperbarui saat halaman ini terbuka.</p>
+        <h1 id="quick-count-title">{{ source === 'OFFICIAL' ? 'Hasil Resmi PEMIRA' : 'Quick Count' }}</h1>
+        <p :class="$style.description">{{ source === 'OFFICIAL' ? 'Hasil resmi yang telah direkonsiliasi dan ditetapkan panitia.' : 'Perolehan sementara diperbarui saat halaman ini terbuka.' }}</p>
       </div>
       <div :class="$style.meta" aria-live="polite">
-        <span :class="[$style.status, source === 'OFFICIAL' ? $style.official : $style.interim]">{{ source === 'OFFICIAL' ? 'Hasil resmi' : 'Hasil sementara' }}</span>
+        <span :class="[$style.status, source === 'OFFICIAL' ? $style.official : $style.interim]">{{ source === 'OFFICIAL' ? `Hasil resmi${officialMeta?.version ? ` v${officialMeta.version}` : ''}` : 'Hasil sementara' }}</span>
         <span>{{ formattedUpdatedAt }}</span>
       </div>
     </header>

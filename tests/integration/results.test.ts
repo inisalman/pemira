@@ -11,6 +11,7 @@ import {
   aggregateElection, createOfficialSnapshot, exportResults,
   quickCountPayload, reconcileElection,
 } from '../../server/services/results/results'
+import { proposeAction, approveAction } from '../../server/services/elections/approvals'
 import { seedFresh } from './seed-support'
 
 /**
@@ -31,7 +32,7 @@ beforeAll(async () => {
   execSync(`psql "${ADMIN_DB}" -c "CREATE DATABASE ${TEST_DB}"`, { stdio: 'pipe' })
   execSync('npx tsx database/migrate.ts', { env: { ...process.env, DATABASE_URL: DB_URL }, stdio: 'pipe' })
   pool = new Pool({ connectionString: DB_URL })
-  await seedFresh(pool, { actors: ['a'], voterCount: 40 })
+  await seedFresh(pool, { actors: ['a', 'b'], voterCount: 40 })
 })
 
 afterAll(async () => {
@@ -47,7 +48,7 @@ let optionA: string
 let optionB: string
 
 beforeEach(async () => {
-  const e = await createElection({ actorId: 'a', name: 'P6 ' + randomUUID() })
+  const e = await createElection({ actorId: 'a', name: 'P6 ' + randomUUID(), skipDefaultContests: true })
   electionId = e.id
   const c = await createContest({ actorId: 'a', electionId, code: 'BEM', title: 'BEM', office: 'PAIR', optionType: 'PAIR' })
   contestId = c.id
@@ -137,6 +138,40 @@ describe('reconciliation and snapshots (P4/6-04)', () => {
       "SELECT count(*)::text c FROM audit_events WHERE action='ADMIN_RESULTS_EXPORT'",
     )
     expect(Number(rows[0]?.c)).toBeGreaterThan(0)
+  })
+
+  it('contest with zero candidates returns empty options list (no bogus null option)', async () => {
+    await createContest({ actorId: 'a', electionId, code: 'EMPTY', title: 'Kosong', office: 'PAIR', optionType: 'PAIR' })
+    const results = await aggregateElection(electionId)
+    const empty = results.find((r) => r.code === 'EMPTY')
+    expect(empty?.options).toEqual([])
+    expect(empty?.totalBallots).toBe(0)
+  })
+
+  it('publish requires official snapshot, stamps published_at, and serves OFFICIAL results payload', async () => {
+    await pool.query("UPDATE elections SET status='OPEN' WHERE id=$1", [electionId])
+    await castVote({ voterId: 'v-1', contestId, optionId: optionA })
+    await pool.query("UPDATE elections SET status='CLOSED' WHERE id=$1", [electionId])
+
+    // Proposing PUBLISH without a snapshot must be blocked.
+    await expect(proposeAction({ actorId: 'a', electionId, kind: 'PUBLISH' }))
+      .rejects.toMatchObject({ code: 'STATE_INVALID' })
+
+    const snap = await createOfficialSnapshot({ actorId: 'a', electionId })
+    const proposal = await proposeAction({ actorId: 'a', electionId, kind: 'PUBLISH' })
+    expect(proposal.requiresApproval).toBe(true)
+    await approveAction({ approverId: 'b', actionId: proposal.id })
+
+    const payload = await quickCountPayload(electionId)
+    expect(payload.source).toBe('OFFICIAL')
+    if (payload.source !== 'OFFICIAL') throw new Error('Expected OFFICIAL')
+    expect(payload.snapshot).not.toBeNull()
+    expect(payload.snapshot?.version).toBe(snap.version)
+    expect(payload.snapshot?.checksum).toBe(snap.checksum)
+    expect(payload.snapshot?.publishedAt).toBeTruthy()
+    const bem = payload.snapshot?.results.find((r) => r.code === 'BEM')
+    expect(bem?.totalBallots).toBe(1)
+    expect(bem?.options.find((o) => o.optionId === optionA)?.votes).toBe(1)
   })
 
   it('public quick-count payload carries no voter/right identifiers (P6-07)', async () => {

@@ -5,8 +5,8 @@ import { lockElection, requireTransition } from './state'
 
 /**
  * Readiness validation and config freeze (TASKLIST P3-05):
- * READY requires: 10 contests, all with ≥ 1 option, complete candidate data
- * (members, motto, vision, mission), valid schedule.
+ * READY requires: >= 1 contest, all contests with >= 1 option, complete candidate data
+ * (members, motto, vision, mission, photo), valid schedule.
  * Revisi (READY → DRAFT) membatalkan persetujuan.
  */
 
@@ -23,8 +23,8 @@ export async function checkReadiness(electionId: string): Promise<{ ready: boole
   const { rows: contestRows } = await pool.query<{ id: string; code: string }>(
     'SELECT id, code FROM contests WHERE election_id = $1', [electionId],
   )
-  if (contestRows.length !== 10) {
-    problems.push(`Kontes berjumlah ${contestRows.length}, harus 10.`)
+  if (contestRows.length === 0) {
+    problems.push('Belum ada kontes pada periode ini.')
   }
 
   for (const contest of contestRows) {

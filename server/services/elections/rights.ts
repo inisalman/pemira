@@ -44,8 +44,8 @@ export async function buildDefaultRights(opts: { actorId: string; electionId: st
       apiError('STATE_INVALID', 'Hak dasar hanya dibentuk saat DRAFT/READY.')
     }
 
-    // Roll: every active voter of a mapped department; lecturers vote only
-    // in university-wide contests (BEM/MPM pairs).
+    // Roll: every active voter of a mapped department; lecturers with a
+    // mapped department also receive Hima rights, while OTHER receives BEM/MPM.
     const { rowCount: rollCount } = await client.query(
       `INSERT INTO voter_roll_entries (id, election_id, voter_id, voter_type_snapshot, department_id_snapshot)
        SELECT $1 || v.id, $1, v.id, v.voter_type, v.department_id
@@ -93,9 +93,12 @@ export async function rightsDashboard(electionId: string) {
     `SELECT c.code, c.title || ' (' || c.office || ')' AS title,
             count(vr.id)::text AS granted,
             (SELECT count(*) FROM voter_roll_entries x WHERE x.election_id = c.election_id)::text AS rolled,
-            ((SELECT count(*) FROM voter_roll_entries x WHERE x.election_id = c.election_id
-                AND x.department_id_snapshot IS NOT DISTINCT FROM c.scope_department_id)
-             - count(vr.id))::text AS refused
+            GREATEST(
+              (SELECT count(*) FROM voter_roll_entries x WHERE x.election_id = c.election_id
+                 AND (c.scope_department_id IS NULL OR x.department_id_snapshot = c.scope_department_id))
+              - count(vr.id),
+              0
+            )::text AS refused
      FROM contests c
      LEFT JOIN voting_rights vr ON vr.contest_id = c.id
      WHERE c.election_id = $1

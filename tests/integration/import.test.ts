@@ -60,6 +60,14 @@ describe('template and parsing (P4-02/P4-03)', () => {
     expect(rows.length).toBe(0)
   })
 
+  it('template marks IDENTIFIER_VALUE and PASSWORD columns as Text format (@)', async () => {
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load((await buildVoterTemplateXlsx()) as unknown as ExcelJS.Buffer)
+    const ws = wb.getWorksheet('DATA')!
+    expect(ws.getColumn(3).numFmt).toBe('@')
+    expect(ws.getColumn(6).numFmt).toBe('@')
+  })
+
   it('leading-zero NIM survives round-trip as text', async () => {
     const buf = await wbToBuffer((wb) => {
       const ws = wb.getWorksheet('DATA')!

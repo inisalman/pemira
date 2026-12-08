@@ -1,6 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { getPool, closePool } from './db'
+import { getPool, closePool } from './db.js'
 
 /**
  * Minimal forward-only SQL migration runner.
@@ -8,7 +8,7 @@ import { getPool, closePool } from './db'
  * in schema_migrations. Proves a fresh database can be rebuilt from scratch.
  */
 
-const MIGRATIONS_DIR = join(import.meta.dirname, 'migrations')
+const MIGRATIONS_DIR = process.env.MIGRATIONS_DIR ?? join(import.meta.dirname, 'migrations')
 
 async function ensureSchemaTable(pool: import('pg').Pool): Promise<void> {
   await pool.query(`
