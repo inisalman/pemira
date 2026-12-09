@@ -156,7 +156,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin-page admin-elections">
+  <section class="admin-page page-stack admin-elections">
     <PageHeader
       kicker="Persiapan pemilihan"
       title="Periode pemilihan"
@@ -174,9 +174,9 @@ onMounted(load)
       </div>
     </form>
     <div v-if="loading" role="status">Memuat periode…</div>
-    <AppTable v-else :columns="columns" :rows="rows" empty-message="Belum ada periode. Buat periode pertama di formulir ini.">
+    <AppTable v-else caption="Periode pemilihan" :columns="columns" :rows="rows" empty-message="Belum ada periode. Buat periode pertama di formulir ini.">
       <template #cell-actions="{ row }">
-        <button v-if="row.rawStatus === 'DRAFT'" class="row-action" type="button" @click="openEdit(row.raw as Election)">Edit jadwal</button>
+        <AppButton v-if="row.rawStatus === 'DRAFT'" variant="secondary" @click="openEdit(row.raw as Election)">Edit jadwal</AppButton>
         <span v-else class="muted-cell">Terkunci</span>
       </template>
     </AppTable>
@@ -223,7 +223,7 @@ onMounted(load)
           <AppButton type="submit" :loading="savingContest">Tambah kontes</AppButton>
         </form>
         <div v-if="loadingContests" role="status" class="state">Memuat kontes…</div>
-        <AppTable v-else :columns="contestColumns" :rows="contestRows" empty-message="Periode ini belum memiliki kontes." />
+        <AppTable v-else caption="Kontes dalam periode" :columns="contestColumns" :rows="contestRows" empty-message="Periode ini belum memiliki kontes." />
       </template>
     </div>
   </section>
@@ -241,14 +241,12 @@ onMounted(load)
 .contest-panel { max-width: 72rem; border: 1px solid var(--color-border); border-radius: var(--radius-xl); padding: var(--card-padding); background: var(--color-surface); box-shadow: var(--shadow-sm); display: grid; gap: var(--space-4); }
 .contest-panel h2 { font-size: var(--text-lg); }
 .contest-intro { color: var(--color-text-muted); margin: 0; }
-.contest-form { display: grid; grid-template-columns: minmax(12rem, 1fr) minmax(10rem, 1fr) minmax(16rem, 2fr) minmax(14rem, 1.5fr) minmax(14rem, 1.5fr) auto; gap: var(--space-3); align-items: end; }
+.contest-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: var(--space-3); align-items: end; }
 .field, .period-select { display: grid; gap: var(--space-1); font-size: var(--text-sm); font-weight: 600; }
 .field select, .period-select select { min-height: 2.75rem; border: 1px solid var(--color-text-muted); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); padding: var(--space-2) var(--space-3); font: inherit; min-width: 0; }
 .hint-inline { font-weight: 400; color: var(--color-text-muted); }
 .state { padding: var(--space-6) var(--space-4); text-align: center; background: var(--color-surface); border: 1px dashed var(--color-border); border-radius: var(--radius); color: var(--color-text-muted); }
 .contest-form button { align-self: end; }
-.row-action { min-height: 2.5rem; padding: var(--space-1) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius); background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
-.row-action:hover { background: var(--color-primary-soft); }
 .muted-cell { color: var(--color-text-muted); font-size: var(--text-sm); }
 .edit-dialog-form { display: grid; gap: var(--space-4); }
 @media (max-width: 64rem) { .contest-form { grid-template-columns: 1fr 1fr; } }

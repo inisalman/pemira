@@ -31,7 +31,9 @@ const ICONS: Record<AlertKind, string> = {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius);
   border: 1px solid;
+  border-inline-start-width: 3px;
   font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 .info { background: var(--color-info-bg); border-color: var(--color-info); color: var(--color-info); }
 .success { background: var(--color-success-bg); border-color: var(--color-success); color: var(--color-success); }

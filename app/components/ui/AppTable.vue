@@ -15,7 +15,7 @@ const emit = defineEmits<{ rowClick: [row: Record<string, unknown>] }>()
   <div v-else-if="rows.length === 0" :class="$style.state" role="status">
     {{ emptyMessage ?? 'Belum ada data.' }}
   </div>
-  <div v-else :class="$style.scroll" tabindex="0" role="region" aria-label="Tabel data">
+  <div v-else :class="$style.scroll" tabindex="0" role="region" :aria-label="caption ?? 'Tabel data'">
     <table :class="$style.table">
       <caption v-if="caption" :class="$style.caption">{{ caption }}</caption>
       <thead>
@@ -47,7 +47,7 @@ const emit = defineEmits<{ rowClick: [row: Record<string, unknown>] }>()
   border-color: var(--color-border-strong);
   border-radius: var(--radius-lg);
 }
-.scroll { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.scroll { min-width: 0; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .table {
   width: 100%;
   border-collapse: collapse;
@@ -61,7 +61,7 @@ th {
   padding: var(--space-3);
   border-bottom: 2px solid var(--color-border);
   background: var(--color-surface-muted);
-  color: var(--color-text-muted);
+  color: var(--color-primary);
   font-size: .75rem;
   letter-spacing: .02em;
 }
@@ -69,4 +69,7 @@ td { padding: .9rem var(--space-3); border-bottom: 1px solid var(--color-border)
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover { background: var(--color-primary-soft); }
 .end { text-align: end; }
+@media (max-width: 34rem) {
+  th, td { padding: var(--space-3); }
+}
 </style>

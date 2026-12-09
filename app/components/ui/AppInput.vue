@@ -54,20 +54,21 @@ const hintId = `${id}-hint`
 </template>
 
 <style module>
-.field { display: flex; flex-direction: column; gap: var(--space-1); }
+.field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .label { font-weight: 600; font-size: var(--text-sm); }
 .input {
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-control-border);
   border-radius: var(--radius);
   background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  min-height: 2.75rem;
+  min-width: 0;
+  min-height: var(--control-height);
 }
-.input:focus-visible { box-shadow: var(--focus-ring); outline: none; }
 .input:hover:not(:disabled) { border-color: var(--color-primary); }
-.input:disabled { opacity: 0.55; background: var(--color-primary-soft); cursor: not-allowed; }
+.input[aria-invalid='true'] { border-color: var(--color-danger); }
+.input:disabled { color: var(--color-text-muted); background: var(--color-surface-muted); cursor: not-allowed; }
 .error { color: var(--color-danger); font-size: var(--text-sm); margin: 0; }
 .hint { color: var(--color-text-muted); font-size: var(--text-sm); margin: 0; }
 </style>

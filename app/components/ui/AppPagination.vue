@@ -15,7 +15,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / props.page
     <AppButton variant="ghost" :disabled="page <= 1" @click="emit('update:page', page - 1)">
       ← Sebelumnya
     </AppButton>
-    <span :class="$style.status">Halaman {{ page }} dari {{ totalPages }}</span>
+    <span :class="$style.status" aria-live="polite">Halaman {{ page }} dari {{ totalPages }}</span>
     <AppButton variant="ghost" :disabled="page >= totalPages" @click="emit('update:page', page + 1)">
       Selanjutnya →
     </AppButton>
@@ -32,7 +32,7 @@ const totalPages = computed(() => Math.max(1, Math.ceil(props.total / props.page
 }
 .status { color: var(--color-text-muted); font-size: var(--text-sm); }
 @media (max-width: 34rem) {
-  .nav { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+  .nav { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); }
   .status { grid-column: 1 / -1; grid-row: 1; text-align: center; }
   .nav > * { min-width: 0; }
 }

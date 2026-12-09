@@ -1,27 +1,19 @@
-<script setup lang="ts">
-const config = useRuntimeConfig()
-
-const links = [
-  { to: '/voter', label: 'Dashboard' },
-]
-</script>
-
 <template>
   <div :class="$style.shell">
     <a class="skip-link" href="#main-content">Lewati navigasi</a>
     <header :class="$style.header">
-      <NuxtLink to="/voter" :class="$style.brand">
-        <span :class="$style.brandMark" aria-hidden="true">
-          <img src="/logo-mark.webp" alt="" width="24" height="24">
-        </span>
-        <span :class="$style.brandText">{{ config.public.appName }}<small>Portal pemilih</small></span>
-      </NuxtLink>
-      <nav :class="$style.nav" aria-label="Navigasi pemilih">
-        <NuxtLink v-for="link in links" :key="link.to" :to="link.to">{{ link.label }}</NuxtLink>
-      </nav>
-      <SessionActions />
+      <div class="public-container" :class="$style.inner">
+        <NuxtLink to="/voter" :class="$style.brand">
+          <img src="/logo-mark.webp" alt="" width="36" height="36">
+          <span>PEMIRA<small>Portal pemilih</small></span>
+        </NuxtLink>
+        <nav :class="$style.nav" aria-label="Navigasi pemilih">
+          <NuxtLink to="/voter">Hak pilih</NuxtLink>
+        </nav>
+        <SessionActions />
+      </div>
     </header>
-    <main id="main-content" :class="$style.main" tabindex="-1">
+    <main id="main-content" class="public-container" :class="$style.main" tabindex="-1">
       <slot />
     </main>
   </div>
@@ -32,31 +24,28 @@ const links = [
 .header {
   position: sticky;
   top: 0;
-  z-index: 30;
-  padding: 0 max(1rem, calc((100vw - 68rem) / 2));
-  min-height: 4.5rem;
+  z-index: 20;
   border-bottom: 1px solid var(--color-border);
-  background: color-mix(in srgb, var(--color-bg) 90%, transparent);
-  backdrop-filter: blur(8px);
+  background: var(--color-surface);
+}
+.inner {
+  min-height: 76px;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-6);
   flex-wrap: wrap;
 }
-.brand { display: inline-flex; align-items: center; gap: 0.6rem; font-weight: 800; color: var(--color-primary-strong); text-decoration: none; line-height: 1.1; }
-.brandMark { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 0.6rem; background: #fff; border: 1px solid var(--color-border); padding: 0.2rem; flex-shrink: 0; }
-.brandMark img { width: 100%; height: 100%; object-fit: contain; display: block; }
-.brandText { display: flex; flex-direction: column; font-size: 1.05rem; line-height: 1.1; }
-.brandText small { font-size: 0.56rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-text-muted); margin-top: 0.2rem; }
-.nav { display: flex; gap: var(--space-2); }
-.nav a { color: var(--color-text-muted); text-decoration: none; font-weight: 600; font-size: 0.85rem; padding: 0.5rem 0.75rem; border-radius: var(--radius-pill); }
-.nav a:hover, .nav a.router-link-active { color: var(--color-primary-strong); background: var(--color-primary-soft); text-decoration: none; }
-.main { flex: 1; width: 100%; max-width: 72rem; margin: 0 auto; padding: clamp(1.5rem, 4vw, 3rem); }
-@media (max-width: 42rem) {
-  .header { padding-block: var(--space-3); gap: 0.5rem 1rem; }
-  .brandText small { display: none; }
-  .nav { order: 3; width: 100%; }
-  .header :global(.session-actions) { margin-left: auto; gap: 0.5rem; font-size: 0.875rem; }
+.brand { display: inline-flex; align-items: center; gap: .85rem; font-size: 1.25rem; font-weight: 800; color: var(--color-primary); text-decoration: none; line-height: 1.2; }
+.brand img { object-fit: contain; flex-shrink: 0; }
+.brand small { display: block; color: var(--color-text-muted); font-size: .75rem; font-weight: 600; }
+.nav a { color: var(--color-text); text-decoration: none; font-weight: 700; font-size: var(--text-sm); }
+.nav a:hover, .nav a.router-link-exact-active { color: var(--color-link); text-decoration: underline; }
+.inner :global(.session-actions) { margin-inline-start: auto; font-size: var(--text-sm); }
+.main { flex: 1; min-width: 0; padding-block: clamp(1.5rem, 5vw, 3.5rem); scroll-margin-block-start: 8rem; }
+@media (max-width: 34rem) {
+  .inner { gap: var(--space-2) var(--space-4); padding-block: var(--space-3); }
+  .brand { font-size: 1.125rem; gap: .55rem; }
+  .brand img { width: 28px; height: 28px; }
+  .inner :global(.session-actions) { width: 100%; margin-inline-start: 0; justify-content: space-between; }
 }
 </style>

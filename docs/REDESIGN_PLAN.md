@@ -2,6 +2,8 @@
 
 8 Desember 2026 · Rencana implementasi
 
+Penerapan antarmuka untuk 18 rute tersedia di workspace sejak 9 Desember 2026. Verifikasi database uji masih menunggu lingkungan yang mengizinkan koneksi PostgreSQL lokal. [Hasil verifikasi penerapan](../design-qa.md#verifikasi-penerapan-ke-seluruh-halaman)
+
 Landing page PEMIRA 2026/2027 menjadi acuan untuk warna, tipografi, navigasi publik, dan hierarki aksi. Desain Wonder mencakup halaman `/`. Halaman dalam akan mengadopsi pola visualnya dengan tata letak yang sesuai untuk formulir, surat suara, tabel, dan laporan. Landing page sudah diperiksa di desktop dan mobile dengan data simulasi. [Implementasi landing page](../app/pages/index.vue) · [Catatan QA](../design-qa.md)
 
 Pekerjaan mencakup seluruh rute halaman yang ada dan komponen bersama. Gunakan rute, API, izin, data, dan alur persetujuan yang sudah tersedia. Pemungutan suara memakai status dari API dan alur konfirmasi serta tanda terima yang berlaku. [Aturan proyek](../AGENTS.md) · [Rancangan sistem](SDD.md)

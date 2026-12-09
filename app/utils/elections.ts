@@ -1,3 +1,11 @@
+export type PublicElection = {
+  id: string
+  name: string
+  status: string
+  startsAt: string | null
+  endsAt: string | null
+}
+
 export function electionStatus(status: string): string {
   return ({
     DRAFT: 'Draft',

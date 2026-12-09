@@ -62,16 +62,16 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-text-muted);
-  min-height: 2.75rem;
+  border: 1px solid var(--color-control-border);
+  min-height: var(--control-height);
   border-radius: var(--radius);
   cursor: pointer;
   background: var(--color-surface);
 }
 .option:hover { border-color: var(--color-primary); }
-.option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-soft); }
+.option:has(input:checked) { border-color: var(--color-primary); background: var(--color-primary-tint); }
 .option input { margin-top: 0.2rem; accent-color: var(--color-primary); }
-.text { display: flex; flex-direction: column; }
+.text { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .label { font-weight: 600; }
 .desc { color: var(--color-text-muted); font-size: var(--text-sm); }
 .error { color: var(--color-danger); font-size: var(--text-sm); margin: 0; }

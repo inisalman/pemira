@@ -13,6 +13,7 @@ const uncertain = ref(false)
 const error = ref('')
 const notice = ref('')
 const failedPhotos = reactive(new Set<string>())
+const receiptPanel = ref<HTMLElement>()
 const chosen = computed(() => ballot.value?.options.find(option => option.id === selected.value))
 const locked = computed(() => !ballot.value?.canVote || loading.value || sending.value || uncertain.value)
 const path = `/api/v1/voting/contests/${encodeURIComponent(String(route.params.id))}`
@@ -67,6 +68,9 @@ async function submit() {
   } finally {
     sending.value = false
     confirming.value = false
+    if (ballot.value?.contest.hasVoted) {
+      requestAnimationFrame(() => receiptPanel.value?.focus())
+    }
   }
 }
 
@@ -76,19 +80,23 @@ onMounted(() => load())
 <template>
   <section class="ballot-page">
     <NuxtLink to="/voter" class="action-link">Kembali ke hak pilih</NuxtLink>
+    <PageHeader :kicker="ballot?.election.name" :title="ballot?.contest.title ?? 'Surat suara'" icon="vote">
+      <template #meta>
+        <template v-if="ballot">
+          <span class="status-label election-status" :class="{ 'status-label--warning': ballot.election.status === 'PAUSED' }">
+            {{ electionStatus(ballot.election.status) }}
+          </span>
+        </template>
+      </template>
+    </PageHeader>
     <p v-if="loading" role="status">Memeriksa surat suara…</p>
     <AppAlert v-if="error" kind="error" :message="error" />
     <AppAlert v-if="notice" :kind="ballot?.contest.hasVoted ? 'success' : 'info'" :message="notice" />
     <AppAlert v-if="uncertain" kind="warning" message="Status suara belum diketahui. Periksa status terlebih dahulu sebelum mengirim lagi." />
     <template v-if="ballot">
-      <header class="ballot-heading">
-        <p class="period-name">{{ ballot.election.name }}</p>
-        <h1>{{ ballot.contest.title }}</h1>
-        <p class="election-status">{{ electionStatus(ballot.election.status) }}</p>
-      </header>
-      <div v-if="ballot.contest.hasVoted" class="receipt-panel" role="status">
+      <div v-if="ballot.contest.hasVoted" ref="receiptPanel" class="receipt-panel" aria-labelledby="receipt-title" tabindex="-1">
         <span class="receipt-check" aria-hidden="true">✓</span>
-        <h2>Suara sudah tercatat</h2>
+        <h2 id="receipt-title">Suara sudah tercatat</h2>
         <p>Kode tanda terima:</p>
         <p class="receipt">{{ ballot.contest.receiptCode }}</p>
         <p>Anda tidak dapat mengubah atau mengirim suara lagi untuk kontes ini.</p>
@@ -119,7 +127,7 @@ onMounted(() => load())
                 </div>
               </div>
               <label class="candidate-choice">
-                <input v-model="selected" type="radio" name="candidate" :value="option.id" required>
+                <input v-model="selected" type="radio" name="candidate" :value="option.id" :aria-label="`Nomor urut ${option.number}, ${candidateNames(option)}`" required>
                 <strong class="candidate-number"><small>Nomor urut</small>{{ String(option.number).padStart(2, '0') }}</strong>
                 <span v-if="selected === option.id">Dipilih</span>
               </label>
@@ -142,7 +150,7 @@ onMounted(() => load())
         </form>
       </template>
     </template>
-    <AppButton variant="secondary" :disabled="sending" :loading="loading" @click="load(uncertain)">Periksa status suara</AppButton>
+    <AppButton class="refresh-ballot" variant="secondary" :disabled="sending" :loading="loading" @click="load(uncertain)">Periksa status suara</AppButton>
     <AppDialog :open="confirming" title="Kirim suara ini?" confirm-label="Ya, kirim suara" cancel-label="Periksa lagi" :loading="sending" @cancel="confirming = false" @confirm="submit">
       <template v-if="chosen">
         <p>{{ ballot?.contest.title }}, nomor urut {{ chosen.number }}.</p>
@@ -156,21 +164,19 @@ onMounted(() => load())
 
 <style scoped>
 .ballot-page { display: grid; gap: 1.5rem; max-width: 62rem; margin: auto; }
-.ballot-heading h1 { font-size: clamp(1.8rem, 5vw, 3rem); letter-spacing: -0.04em; overflow-wrap: anywhere; }
-.election-status { display: inline-block; margin: 0; padding: 0.35rem 0.8rem; border-radius: var(--radius-pill); background: var(--color-primary-soft); color: var(--color-primary-strong); font-size: 0.875rem; font-weight: 600; }
+.election-status { margin-top: var(--space-3); }
 .ballot-schedule { display: flex; flex-wrap: wrap; gap: 1rem 3rem; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface-muted); }
 .ballot-schedule div { display: grid; gap: 0.3rem; font-size: 0.875rem; }
 .ballot-schedule span { color: var(--color-text-muted); }
-.review-bar { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-top: 1.5rem; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: white; box-shadow: var(--shadow-sm); }
+.review-bar { display: flex; justify-content: space-between; align-items: center; gap: 1.5rem; margin-top: 1.5rem; padding: var(--card-padding); border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface-muted); }
 .review-bar > div { min-width: 0; overflow-wrap: anywhere; }
 .review-bar p { margin: 0.3rem 0; }
 .review-bar small { color: var(--color-text-muted); }
 .review-bar button { flex-shrink: 0; }
-.ballot-page > .action-link { justify-self: start; }
-.period-name { color: var(--color-primary-strong); font-weight: 600; margin-bottom: 0.5rem; }
+.ballot-page > .action-link, .refresh-ballot { justify-self: start; }
 .candidates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; border: 0; padding: 0; margin: 0; min-width: 0; align-items: start; }
 .candidates legend { font-weight: 600; margin-bottom: 1rem; }
-.candidate { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: white; padding: var(--card-padding); min-width: 0; overflow-wrap: anywhere; box-shadow: var(--shadow-sm); }
+.candidate { border: 1px solid var(--color-border); border-radius: var(--radius-xl); background: var(--color-surface); padding: var(--card-padding); min-width: 0; overflow-wrap: anywhere; }
 .candidate.selected { border: 2px solid var(--color-primary); background: var(--color-primary-soft); padding: calc(var(--card-padding) - 1px); }
 .candidate-photo-wrap { position: relative; width: calc(100% + (var(--card-padding) * 2)); aspect-ratio: 4 / 3; margin: calc(var(--card-padding) * -1) calc(var(--card-padding) * -1) var(--space-4); overflow: hidden; border-bottom: 1px solid var(--color-border); border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-surface-muted); }
 .candidate.selected .candidate-photo-wrap { width: calc(100% + ((var(--card-padding) - 1px) * 2)); margin-top: calc((var(--card-padding) - 1px) * -1); margin-inline: calc((var(--card-padding) - 1px) * -1); }
@@ -191,7 +197,7 @@ onMounted(() => load())
 summary { cursor: pointer; min-height: 2.75rem; padding-block: 0.5rem; color: var(--color-primary-strong); }
 details h2 { font-size: 1rem; margin: 1rem 0 0; }
 .profile-text { white-space: pre-wrap; }
-.receipt-panel { padding: clamp(1.5rem, 5vw, 3rem); text-align: center; background: white; border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); }
+.receipt-panel { padding: clamp(1.5rem, 5vw, 3rem); text-align: center; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-xl); box-shadow: var(--shadow-sm); }
 .receipt-check { display: grid; place-items: center; margin: 0 auto 1.25rem; width: 3rem; height: 3rem; border-radius: 50%; background: var(--color-success-bg); color: var(--color-success); font-size: 1.5rem; }
 .receipt { padding: 1rem; background: var(--color-surface-muted); border: 1px solid var(--color-border); border-radius: var(--radius); font-family: monospace; }
 @media (max-width: 42rem) { .candidates { grid-template-columns: 1fr; } .review-bar { align-items: stretch; flex-direction: column; } .candidate { padding: 1rem; }.candidate-photo-wrap { width:calc(100% + 2rem);margin:-1rem -1rem var(--space-4)}.candidate.selected .candidate-photo-wrap { width:calc(100% + (2rem - 2px));margin-top:calc(-1rem + 1px);margin-inline:calc(-1rem + 1px)} }

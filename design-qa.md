@@ -15,3 +15,16 @@ Ketujuh skenario browser lolos dengan data simulasi. Pemeriksaan mencakup lebar 
 Preview Nuxt dengan PostgreSQL belum bisa dijalankan karena sandbox memblokir akses port dan koneksi lokal.
 
 final result: passed
+
+## Verifikasi penerapan ke seluruh halaman
+
+9 Desember 2026. Safari merender 18 rute dengan respons API sintetis. Sebanyak 54 pemeriksaan rute pada lebar 320, 390, dan 1440 px lolos. Tidak ditemukan gulir horizontal pada dokumen. Tabel DPT bergulir di dalam kontainernya dan matriks hak pilih beralih ke kartu pada layar kecil.
+
+| Pemeriksaan | Hasil |
+| --- | --- |
+| 17 skenario antarmuka | Lolos. Mencakup percobaan ulang API, label hasil resmi, hasil sementara yang belum diperbarui, login pemilih dan panitia, validasi ganti password, surat suara dijeda, konfirmasi dan tanda terima, pemulihan setelah respons kiriman terputus, dialog DPT dan kandidat, edit jadwal, penyimpanan perubahan hak, persetujuan, serta permintaan ekspor hasil resmi. |
+| Navigasi dan fokus | Escape menutup menu publik dan panitia serta mengembalikan fokus ke tombol Menu. Pada dialog edit jadwal, Tab dan Shift+Tab berpindah antara Batal dan Simpan perubahan. Escape mengembalikan fokus ke Edit jadwal. |
+| Perbandingan tampilan | Hero desktop dan mobile diperiksa berdampingan dengan referensi Wonder. Galeri lokal menampilkan semua rute dalam ukuran 1440 dan 390 px. |
+| Kontras token | Teks pendukung pada permukaan lembut 5,18:1. Teks tombol utama 10,18:1. Tautan footer 5,35:1 dan garis kontrol pada permukaan putih 3,61:1. |
+| Build dan unit | Pemeriksaan tipe, build produksi, dan 7 tes unit lulus pada Node 24.19.0. |
+| Integrasi PostgreSQL | Tujuh suite berhenti sebelum skenario integrasi berjalan. Sandbox menolak koneksi ke PostgreSQL lokal dengan `Operation not permitted` dan percobaan menjalankan Nuxt lokal gagal saat membuka port dengan `EPERM`. |

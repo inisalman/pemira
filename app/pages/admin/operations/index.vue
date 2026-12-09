@@ -12,18 +12,18 @@ async function decide(id: string, decision: 'approve' | 'reject') { saving.value
 watch(electionId, () => { if (electionId.value) void loadActions() }); onMounted(loadElections)
 </script>
 <template>
-  <section class="operations">
+  <section class="admin-page page-stack">
     <PageHeader kicker="Operasional" title="Kontrol periode" lead="Buka, jeda, dan tutup voting dengan jejak persetujuan yang jelas." icon="settings">
       <template #actions>
-        <label class="period-select">Periode<select v-model="electionId"><option v-for="e in elections" :key="e.id" :value="e.id">{{ e.name }} · {{ e.status }}</option></select></label>
+        <label class="period-select">Periode<select v-model="electionId" :disabled="!elections.length"><option v-if="!elections.length" value="">Belum ada periode</option><option v-for="e in elections" :key="e.id" :value="e.id">{{ e.name }} · {{ e.status }}</option></select></label>
       </template>
     </PageHeader>
     <AppAlert v-if="error" kind="error" :message="error" />
     <AppAlert v-if="notice" kind="success" :message="notice" />
     <section v-if="current" class="status-panel">
       <div>
-        <span class="status-label">Status saat ini</span>
-        <strong>{{ electionStatus(current.status) }} ({{ current.status }})</strong>
+        <span class="status-caption">Status saat ini</span>
+        <strong class="status-label current-status" :class="{ 'status-label--warning': current.status === 'PAUSED', 'status-label--success': current.status === 'PUBLISHED' }">{{ electionStatus(current.status) }} ({{ current.status }})</strong>
         <p v-if="current.startsAt">Jadwal {{ electionDate(current.startsAt) }} – {{ electionDate(current.endsAt) }}</p>
       </div>
       <div class="controls">
@@ -46,7 +46,7 @@ watch(electionId, () => { if (electionId.value) void loadActions() }); onMounted
       <div v-else-if="!actions.length" class="state">Belum ada usulan tindakan.</div>
       <div v-else class="action-list">
         <article v-for="action in actions" :key="action.id" class="action-row">
-          <div><strong>{{ labels[action.type] ?? action.type }}</strong><span>{{ action.status }} · {{ new Date(action.createdAt).toLocaleString('id-ID') }}</span></div>
+          <div><strong>{{ labels[action.type] ?? action.type }}</strong><p><span class="status-label" :class="{ 'status-label--warning': action.status === 'PENDING' }">{{ action.status }}</span> · {{ electionDate(action.createdAt) }}</p></div>
           <div v-if="action.status === 'PENDING'" class="action-buttons">
             <AppButton variant="secondary" :loading="saving" @click="decide(action.id, 'approve')">Setujui</AppButton>
             <AppButton variant="ghost" :loading="saving" @click="decide(action.id, 'reject')">Tolak</AppButton>
@@ -57,6 +57,30 @@ watch(electionId, () => { if (electionId.value) void loadActions() }); onMounted
   </section>
 </template>
 <style scoped>
-.operations{display:grid;gap:var(--space-6)}.page-header{display:flex;justify-content:space-between;align-items:end;gap:var(--space-6);flex-wrap:wrap}.eyebrow{margin:0 0 var(--space-2);color:var(--color-primary);font-size:.75rem;font-weight:700;letter-spacing:.08em}.page-header h1{margin-bottom:var(--space-2)}.intro,.status-panel p,.section-heading span,.action-row span{margin:0;color:var(--color-text-muted)}.period-select{display:grid;gap:var(--space-1);font-size:var(--text-sm);font-weight:600}.period-select select{min-width:18rem;min-height:2.75rem;padding:var(--space-2) var(--space-3);border:1px solid var(--color-border-strong);border-radius:var(--radius);background:var(--color-surface);font:inherit}.status-panel,.pause-form{display:flex;justify-content:space-between;align-items:center;gap:var(--space-6);padding:var(--card-padding);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-xl);box-shadow:var(--shadow-sm)}.status-label{display:block;font-size:var(--text-sm);color:var(--color-text-muted)}.status-panel strong{display:block;font-size:var(--text-2xl);color:var(--color-primary-strong)}.controls,.action-buttons{display:flex;gap:var(--space-3);flex-wrap:wrap}.pause-form{align-items:end}.pause-form .field{flex:1}.actions-section{display:grid;gap:var(--space-4)}.section-heading{display:flex;align-items:baseline;gap:var(--space-3)}.section-heading h2{margin:0;font-size:var(--text-lg)}.action-list{display:grid;gap:var(--space-3)}.action-row{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);padding:var(--card-padding);background:var(--color-surface);border:1px solid var(--color-border);border-radius:var(--radius-lg)}.action-row strong,.action-row span{display:block}.action-row span{font-size:var(--text-sm)}.state{padding:var(--space-8) var(--space-4);text-align:center;color:var(--color-text-muted);background:var(--color-surface);border:1px dashed var(--color-border-strong);border-radius:var(--radius-lg)}
-@media(max-width:42rem){.period-select,.period-select select{width:100%;min-width:0}.status-panel,.pause-form,.action-row{align-items:stretch;flex-direction:column}.controls,.controls>* ,.action-buttons,.action-buttons>*{width:100%}}
+.status-panel, .pause-form, .action-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  padding: var(--card-padding);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+}
+.status-caption { display: block; font-size: var(--text-sm); color: var(--color-text-muted); }
+.current-status { margin-block: var(--space-2); font-size: var(--text-sm); }
+.status-panel p, .section-heading span, .action-row p { margin: 0; color: var(--color-text-muted); font-size: var(--text-sm); }
+.controls, .action-buttons { display: flex; gap: var(--space-3); flex-wrap: wrap; }
+.pause-form { align-items: end; }
+.pause-form > :first-child { flex: 1 1 16rem; }
+.actions-section, .action-list { display: grid; gap: var(--space-4); }
+.section-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
+.section-heading h2 { margin: 0; font-size: var(--text-lg); }
+.action-row p { margin-top: var(--space-1); }
+@media (max-width: 42rem) {
+  .status-panel, .pause-form, .action-row { align-items: stretch; flex-direction: column; }
+  .pause-form > :first-child { flex-basis: auto; }
+  .controls > *, .action-buttons > * { flex: 1 1 auto; }
+}
 </style>

@@ -291,7 +291,7 @@ onMounted(load)
 </script>
 
 <template>
-  <section class="admin-page admin-voters">
+  <section class="admin-page page-stack admin-voters">
     <PageHeader kicker="Data pemilih" title="Daftar pemilih" lead="Siapkan DPT mahasiswa dan dosen sebelum hak pilih dibentuk." icon="users">
       <template #actions>
         <AppButton variant="secondary" @click="importOpen = true"><AppIcon name="file-text" :size="18" /> Impor Excel</AppButton>
@@ -325,13 +325,13 @@ onMounted(load)
     </section>
 
     <div class="table-heading"><h2>Hasil pemilih</h2><span>{{ total }} data</span></div>
-    <AppTable :columns="columns" :rows="rows" :loading="loading" empty-message="Belum ada pemilih dengan filter ini.">
+    <AppTable caption="Daftar pemilih" :columns="columns" :rows="rows" :loading="loading" empty-message="Belum ada pemilih dengan filter ini.">
       <template #cell-identifier="{ row }"><span class="identifier"><strong>{{ row.identifierLabel }}</strong> {{ row.identifierValue }}</span></template>
       <template #cell-statusLabel="{ value }"><span :class="['status', value === 'Aktif' ? 'active' : 'inactive']">{{ value }}</span></template>
       <template #cell-actions="{ row }">
         <div class="row-actions">
-          <button v-if="(row as Voter).userId && (row as Voter).activeStatus" class="row-action secondary" type="button" @click="openReset(row as Voter)">Reset password</button>
-          <button class="row-action" type="button" @click="openEdit(row as Voter)">Edit</button>
+          <AppButton v-if="(row as Voter).userId && (row as Voter).activeStatus" variant="ghost" @click="openReset(row as Voter)">Reset password</AppButton>
+          <AppButton variant="secondary" @click="openEdit(row as Voter)">Edit</AppButton>
         </div>
       </template>
     </AppTable>
@@ -389,16 +389,13 @@ onMounted(load)
 .filter-grid { display: grid; grid-template-columns: 2fr repeat(3, minmax(10rem, 1fr)); gap: var(--space-4); margin-top: var(--space-4); }
 .select-field, .file-field { display: grid; gap: var(--space-1); font-size: var(--text-sm); font-weight: 600; }
 .select-field select { width: 100%; min-height: 2.75rem; border: 1px solid var(--color-text-muted); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); padding: var(--space-2) var(--space-3); font: inherit; }
-.select-field select:focus-visible, .file-field input:focus-visible { box-shadow: var(--focus-ring); outline: none; }
+.select-field select:focus-visible, .file-field input:focus-visible { border-color: var(--color-primary); }
 .table-heading { display: flex; align-items: baseline; gap: var(--space-3); }
 .identifier { white-space: nowrap; }
+.row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .status { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 var(--space-2); border-radius: var(--radius); font-size: var(--text-sm); font-weight: 600; }
 .status.active { background: var(--color-success-bg); color: var(--color-success); }
 .status.inactive { background: var(--color-danger-bg); color: var(--color-danger); }
-.row-actions { display: flex; justify-content: flex-end; gap: var(--space-2); flex-wrap: wrap; }
-.row-action { min-height: 2.75rem; padding: var(--space-2) var(--space-3); border: 1px solid var(--color-primary); border-radius: var(--radius); background: var(--color-surface); color: var(--color-primary); font: inherit; font-weight: 600; cursor: pointer; }
-.row-action.secondary { border-color: var(--color-border-strong); color: var(--color-text); }
-.row-action:hover { background: var(--color-primary-soft); }
 .reset-banner { display: flex; justify-content: space-between; align-items: start; gap: var(--space-4); flex-wrap: wrap; padding: var(--card-padding); border: 1px solid var(--color-warning); border-radius: var(--radius-xl); background: var(--color-warning-bg); }
 .reset-banner h2 { margin: 0 0 var(--space-1); font-size: var(--text-lg); }
 .reset-banner p { margin: 0 0 var(--space-2); }
@@ -412,7 +409,7 @@ onMounted(load)
 .file-field input { padding: var(--space-2) 0; font: inherit; }
 .preview { display: grid; gap: var(--space-3); }
 .preview h3 { font-size: var(--text-base); margin: 0; }
-.preview-table { overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
+.preview-table { min-width: 0; overflow-x: auto; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface); }
 .preview-table table { width: 100%; min-width: 32rem; border-collapse: collapse; font-size: var(--text-sm); }
 .preview-table th, .preview-table td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--color-border); text-align: start; }
 .preview-table th { background: var(--color-primary-soft); }

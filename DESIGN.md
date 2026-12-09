@@ -4,9 +4,11 @@
 
 Landing page memakai referensi Wonder `design/landing-page` dengan Plus Jakarta Sans, tombol biru tua `#00475E`, tautan hijau `#03754C`, dan gradasi biru muda ke oranye pada hero. Implementasinya menjadi acuan visual untuk penyelarasan halaman publik, pemilih, dan panitia. [Landing page](app/pages/index.vue) · [Rencana penerapan](docs/REDESIGN_PLAN.md)
 
-## Penyesuaian palet warna logo PEMIRA, 8 Desember 2026
+Portal publik memakai kontainer 1120 px dan margin minimum 20 px. Header halaman dalam memakai permukaan `#F1F6F7` dan batas biru `#2498B4` yang mengikuti kartu jadwal pemungutan. Judul dan tindakan utama mendapat ruang paling besar. Panel yang berisi formulir, surat suara, dan tabel memakai permukaan sederhana dan garis pemisah. Aksen emas tetap dipakai pada grafik suara. [Token dan gaya bersama](app/assets/css/main.css)
 
-Palet warna seluruh aplikasi (portal publik, login, dashboard pemilih, surat suara, quick count, riwayat, dan panel panitia) diselaraskan dengan logo resmi obor PEMIRA (`public/logo-pemira.webp` & `public/logo-mark.webp`):
+## Palet logo PEMIRA sebelum penerapan desain beranda
+
+Logo resmi obor PEMIRA (`public/logo-pemira.webp` dan `public/logo-mark.webp`) menjadi dasar palet 8 Desember 2026. Tabel ini mencatat palet sebelum warna antarmuka mengikuti desain beranda.
 
 | Peran | Token CSS | Nilai | Sumber logo |
 | --- | --- | --- | --- |

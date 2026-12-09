@@ -1,52 +1,43 @@
-/* PEMIRA design tokens: derived from the official torch emblem
-   (public/logo-pemira.webp & public/logo-mark.webp) — cerulean flame
-   #0b5e7d, deep petrol #073e54, torch gold #e5980a, crisp cool paper
-   #f8fbfd, font Plus Jakarta Sans, pill-shaped controls. */
-
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import '@fontsource-variable/inter';
 
 :root {
-  /* Brand — cerulean flame */
-  --color-primary: #0b5e7d;          /* primary actions, links, focus */
-  --color-primary-strong: #073e54;   /* hover / pressed (flame deep core) */
-  --color-primary-bright: #238fb0;   /* flame highlight for glows */
-  --color-primary-sky: #7ccae5;      /* inner flame cyan on dark panels */
-  --color-primary-soft: #eaf4f8;     /* subtle backgrounds, selected rows */
-  --color-primary-tint: #dceef5;     /* seals, marks, highlight fills */
-  --color-primary-contrast: #ffffff; /* text on primary */
+  --color-primary: #00475e;
+  --color-primary-strong: #003548;
+  --color-primary-soft: #eaf4f8;
+  --color-primary-tint: #d5eaf1;
+  --color-primary-contrast: #fff;
+  --color-link: #03754c;
+  --color-voting-border: #2498b4;
 
-  /* Accent — torch gold (sparingly, for emphasis/help CTAs & vote bars) */
   --color-accent: #e5980a;
   --color-accent-strong: #cc8204;
-  --color-accent-soft: #fef6e4;
+  --color-accent-soft: #fdf3dd;
   --color-accent-contrast: #0b2230;
+  --color-agenda-border: #dd6a03;
 
-  /* Surfaces */
-  --color-bg: #f8fbfd;               /* crisp porcelain page background */
-  --color-surface: #ffffff;          /* cards, tables, dialogs */
-  --color-surface-muted: #f0f6f9;    /* banded sections, grouped content */
-  --color-border: #dbe7ee;           /* hairlines, input borders */
-  --color-border-strong: #b8cedb;    /* interactive and emphasized edges */
+  --color-bg: #fafcfb;
+  --color-surface: #fff;
+  --color-surface-muted: #f1f6f7;
+  --color-surface-footer: #f6f7f5;
+  --color-border: #dfe7e2;
+  --color-border-soft: #ecf0ed;
+  --color-border-strong: #a3b7b0;
+  --color-control-border: #788b83;
 
-  /* Text */
-  --color-text: #0f222d;             /* body text (deep marine ink) */
-  --color-text-muted: #4e6775;       /* secondary text, captions */
+  --color-text: #14201b;
+  --color-text-muted: #5a6b63;
 
-  /* Status is supporting only, never the sole indicator; pair it with text/icon. */
   --color-success: #157347;
   --color-success-bg: #e3f5ec;
   --color-danger: #b83227;
+  --color-danger-strong: #96261d;
   --color-danger-bg: #fcebe9;
   --color-warning: #8c5808;
-  --color-warning-bg: #fef4dc;
-  --color-info: #0b5e7d;
+  --color-warning-bg: var(--color-accent-soft);
+  --color-info: var(--color-primary);
   --color-info-bg: #e2f1f7;
 
-  /* Focus ring */
-  --focus-ring: 0 0 0 2px var(--color-bg), 0 0 0 4px var(--color-primary);
-
-  /* Type */
   --font-sans: 'Plus Jakarta Sans', 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --text-sm: 0.875rem;
   --text-base: 1rem;
@@ -60,6 +51,7 @@
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
   --radius: 0.65rem;                 /* rounder inputs/cards, matches landing */
@@ -67,17 +59,12 @@
   --radius-xl: 1rem;
   --radius-pill: 999px;              /* buttons, nav items, status pills */
   --card-padding: clamp(1rem, 2vw, 1.5rem);
-  --shadow-sm: 0 1px 2px rgba(11, 94, 125, 0.06), 0 10px 30px rgba(11, 94, 125, 0.05);
-  --shadow-md: 0 24px 60px -32px rgba(7, 62, 84, 0.42);
+  --page-gutter: 1.25rem;
+  --public-width: 70rem;
+  --control-height: 2.75rem;
+  --shadow-sm: 0 1px 2px rgb(20 32 27 / 0.05);
+  --shadow-md: 0 16px 40px rgb(20 32 27 / 0.18);
 }
-
-/* Color usage map (P1-01):
-   - background: --color-bg (cool porcelain)
-   - text: --color-text / --color-text-muted
-   - actions (buttons, links, active nav): --color-primary (+ strong on hover)
-   - accent (help CTA, vote bars): --color-accent (torch gold)
-   - focus: --focus-ring (2px offset ring in primary cerulean)
-   - status: paired bg+fg tokens, always with text/icon, not color alone */
 
 *,
 *::before,
@@ -109,11 +96,20 @@ button, input, select, textarea { font: inherit; }
 
 .form-fields { display: grid; gap: var(--space-4); border: 0; padding: 0; margin: var(--space-4) 0; min-width: 0; }
 .session-actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.session-actions [role='alert'] { flex-basis: 100%; }
 .session-actions a, nav a { display: inline-flex; align-items: center; min-height: 2.75rem; }
-.skip-link { position: absolute; top: 0; left: 1rem; transform: translateY(-150%); padding: 0.75rem; background: white; z-index: 100; }
+.skip-link { position: fixed; top: 0; left: var(--page-gutter); transform: translateY(-150%); padding: 0.75rem; background: var(--color-surface); z-index: 100; }
 .skip-link:focus { transform: translateY(0); }
-.action-link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: 2.75rem; padding: 0.6rem 1.1rem; border: 1px solid var(--color-border-strong); border-radius: var(--radius-pill); color: var(--color-primary); background: var(--color-surface); font-weight: 700; text-align: center; text-decoration: none; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
+.public-container { width: min(var(--public-width), 100% - 2 * var(--page-gutter)); margin-inline: auto; }
+.action-link { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--control-height); padding: 0.6rem 1.1rem; border: 1px solid var(--color-control-border); border-radius: var(--radius-pill); color: var(--color-primary); background: var(--color-surface); font-size: var(--text-sm); font-weight: 750; text-align: center; text-decoration: none; transition: background 140ms ease, border-color 140ms ease, color 140ms ease; }
 .action-link:hover { background: var(--color-primary-soft); border-color: var(--color-primary); color: var(--color-primary-strong); }
+.action-link--primary { background: var(--color-primary); color: var(--color-primary-contrast); border-color: var(--color-primary); }
+.action-link--primary:hover { background: var(--color-primary-strong); color: var(--color-primary-contrast); border-color: var(--color-primary-strong); }
+.status-label { display: inline-flex; align-items: center; width: fit-content; gap: var(--space-1); border-radius: var(--radius-pill); background: var(--color-info-bg); color: var(--color-info); padding: 0.25rem 0.65rem; font-size: 0.75rem; font-weight: 750; }
+.status-label--success { color: var(--color-success); background: var(--color-success-bg); }
+.status-label--warning { color: var(--color-warning); background: var(--color-warning-bg); }
+.status-label--neutral { color: var(--color-text-muted); background: var(--color-surface-muted); }
+.page-stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(1rem, 3vw, 1.5rem); }
 .receipt { overflow-wrap: anywhere; }
 
 .page-intro { max-width: 44rem; margin-bottom: var(--space-6); }
@@ -133,24 +129,23 @@ h1 { letter-spacing: -0.045em; }
 .admin-page .eyebrow { margin: 0 0 var(--space-2); color: var(--color-primary); font-size: .7rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; }
 .admin-page .intro { max-width: 44rem; margin: 0; color: var(--color-text-muted); }
 .admin-page .period-select, .admin-page .select-field { display: grid; gap: var(--space-1); color: var(--color-text); font-size: var(--text-sm); font-weight: 700; }
-.admin-page select, .admin-page input:not([type='checkbox']):not([type='radio']), .admin-page textarea { min-height: 2.75rem; border: 1px solid var(--color-border); border-radius: var(--radius); color: var(--color-text); background: var(--color-surface); padding: var(--space-2) var(--space-3); }
+.admin-page select, .admin-page input:not([type='checkbox']):not([type='radio']), .admin-page textarea { min-height: var(--control-height); min-width: 0; max-width: 100%; border: 1px solid var(--color-control-border); border-radius: var(--radius); color: var(--color-text); background: var(--color-surface); padding: var(--space-2) var(--space-3); }
 .admin-page select:focus-visible, .admin-page input:focus-visible, .admin-page textarea:focus-visible { border-color: var(--color-primary); }
 .admin-page .state { padding: 2.5rem var(--space-4); color: var(--color-text-muted); text-align: center; border: 1px dashed var(--color-border-strong); border-radius: var(--radius-lg); background: var(--color-surface); }
 @media (max-width: 42rem) { .admin-page .period-select, .admin-page .period-select select { width: 100%; min-width: 0; } }
 
 a {
-  color: var(--color-primary);
+  color: var(--color-link);
+  text-underline-offset: 0.15em;
 }
 
 a:hover {
   color: var(--color-primary-strong);
 }
 
-/* Visible focus for keyboard users on every interactive element */
 :focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-  border-radius: var(--radius);
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
 }
 
 @media (prefers-reduced-motion: reduce) {

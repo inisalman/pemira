@@ -1,29 +1,56 @@
 <script setup lang="ts">
+import type { IconName } from '~/components/ui/AppIcon.vue'
+
 const config = useRuntimeConfig()
 const route = useRoute()
 const menuOpen = ref(false)
-const links = [
-  { to: '/admin', label: 'Ringkasan', code: 'RS' },
-  { to: '/admin/elections', label: 'Periode', code: 'PR' },
-  { to: '/admin/voters', label: 'Pemilih', code: 'DP' },
-  { to: '/admin/candidates', label: 'Kandidat', code: 'KN' },
-  { to: '/admin/rights', label: 'Hak pilih', code: 'HP' },
-  { to: '/admin/operations', label: 'Operasional', code: 'OP' },
-  { to: '/admin/reports', label: 'Laporan', code: 'LP' },
+const menuToggle = ref<HTMLButtonElement>()
+const links: { to: string; label: string; icon: IconName }[] = [
+  { to: '/admin', label: 'Ringkasan', icon: 'chart' },
+  { to: '/admin/elections', label: 'Periode', icon: 'calendar' },
+  { to: '/admin/voters', label: 'Pemilih', icon: 'id-card' },
+  { to: '/admin/candidates', label: 'Kandidat', icon: 'users' },
+  { to: '/admin/rights', label: 'Hak pilih', icon: 'list' },
+  { to: '/admin/operations', label: 'Operasional', icon: 'settings' },
+  { to: '/admin/reports', label: 'Laporan', icon: 'file-text' },
 ]
-function closeMenu() { menuOpen.value = false }
+
+function isActive(to: string) {
+  return route.path === to || (to !== '/admin' && route.path.startsWith(`${to}/`))
+}
+
+function closeMenu() {
+  if (!menuOpen.value) return
+  menuOpen.value = false
+  menuToggle.value?.focus()
+}
+
+function toggleMenu() {
+  menuOpen.value = !menuOpen.value
+  menuToggle.value?.focus()
+}
+
+watch(() => route.path, closeMenu)
 </script>
 
 <template>
-  <div :class="$style.shell">
+  <div :class="$style.shell" @keydown.esc="closeMenu">
     <a class="skip-link" href="#main-content">Lewati navigasi</a>
     <header :class="$style.mobileHeader">
       <NuxtLink to="/admin" :class="$style.brand"><span :class="$style.brandMark" aria-hidden="true"><img src="/logo-mark.webp" alt="" width="24" height="24"></span><span>{{ config.public.appName }}<small>Ruang panitia</small></span></NuxtLink>
-      <button :class="$style.menuButton" type="button" :aria-expanded="menuOpen" aria-controls="admin-navigation" @click="menuOpen = !menuOpen">Menu</button>
+      <button ref="menuToggle" class="action-link" type="button" tabindex="0" :aria-expanded="menuOpen" aria-controls="admin-sidebar" @click="toggleMenu">Menu</button>
     </header>
-    <aside :class="[$style.sidebar, { [$style.open]: menuOpen }]">
-      <div :class="$style.sidebarBrand"><NuxtLink to="/admin" :class="$style.brand" @click="closeMenu"><span :class="$style.brandMark" aria-hidden="true"><img src="/logo-mark.webp" alt="" width="24" height="24"></span><span>{{ config.public.appName }}<small>Ruang panitia</small></span></NuxtLink><p>Kelola periode, pemilih, dan hasil PEMIRA dalam satu ruang kerja.</p></div>
-      <nav id="admin-navigation" :class="$style.nav" aria-label="Navigasi admin"><NuxtLink v-for="link in links" :key="link.to" :to="link.to" @click="closeMenu"><span :class="$style.navMark" aria-hidden="true">{{ link.code }}</span>{{ link.label }}</NuxtLink></nav>
+    <aside id="admin-sidebar" :class="[$style.sidebar, { [$style.open]: menuOpen }]">
+      <div :class="$style.sidebarBrand"><NuxtLink to="/admin" :class="$style.brand"><span :class="$style.brandMark" aria-hidden="true"><img src="/logo-mark.webp" alt="" width="24" height="24"></span><span>{{ config.public.appName }}<small>Ruang panitia</small></span></NuxtLink></div>
+      <nav :class="$style.nav" aria-label="Navigasi panitia">
+        <NuxtLink
+          v-for="link in links"
+          :key="link.to"
+          :to="link.to"
+          :class="{ [$style.active]: isActive(link.to) }"
+          @click="closeMenu"
+        ><AppIcon :name="link.icon" :size="18" />{{ link.label }}</NuxtLink>
+      </nav>
       <div :class="$style.sidebarFooter"><SessionActions /></div>
     </aside>
     <main
@@ -38,7 +65,7 @@ function closeMenu() { menuOpen.value = false }
 .shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 17rem minmax(0, 1fr);
+  grid-template-columns: 15rem minmax(0, 1fr);
   background: var(--color-bg);
 }
 
@@ -47,7 +74,8 @@ function closeMenu() { menuOpen.value = false }
   top: 0;
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
   padding: 1.5rem 1rem;
   border-right: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -55,13 +83,6 @@ function closeMenu() { menuOpen.value = false }
 
 .sidebarBrand {
   padding: .25rem .5rem 1.5rem;
-}
-
-.sidebarBrand p {
-  margin: 1rem 0 0;
-  color: var(--color-text-muted);
-  font-size: .78rem;
-  line-height: 1.55;
 }
 
 .brand {
@@ -76,12 +97,10 @@ function closeMenu() { menuOpen.value = false }
 
 .brand small {
   display: block;
-  margin-top: .28rem;
+  margin-top: .22rem;
   color: var(--color-text-muted);
-  font-size: .62rem;
+  font-size: .75rem;
   font-weight: 600;
-  letter-spacing: .07em;
-  text-transform: uppercase;
 }
 
 .brandMark {
@@ -90,8 +109,6 @@ function closeMenu() { menuOpen.value = false }
   width: 2.2rem;
   height: 2.2rem;
   border-radius: .6rem;
-  background: #fff;
-  border: 1px solid var(--color-border);
   padding: .2rem;
   flex-shrink: 0;
 }
@@ -114,34 +131,20 @@ function closeMenu() { menuOpen.value = false }
   gap: .7rem;
   min-height: 2.75rem;
   padding: .55rem .65rem;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius);
   color: var(--color-text-muted);
   font-size: .86rem;
   font-weight: 700;
   text-decoration: none;
 }
 
-.nav a:hover,
-.nav a.router-link-active {
+.nav a:hover, .nav a.active {
   background: var(--color-primary-soft);
-  color: var(--color-primary-strong);
-}
-
-.navMark {
-  display: grid;
-  place-items: center;
-  width: 1.8rem;
-  height: 1.8rem;
-  border-radius: .5rem;
-  background: var(--color-primary-tint);
   color: var(--color-primary);
-  font-size: .58rem;
-  font-weight: 800;
 }
 
-.nav a.router-link-active .navMark {
-  background: var(--color-primary);
-  color: var(--color-primary-contrast);
+.nav a.active {
+  box-shadow: inset 3px 0 var(--color-voting-border);
 }
 
 .sidebarFooter {
@@ -156,7 +159,7 @@ function closeMenu() { menuOpen.value = false }
 }
 
 .sidebarFooter :global(.session-actions a) {
-  min-height: 2.25rem;
+  min-height: var(--control-height);
   font-size: .8rem;
 }
 
@@ -166,7 +169,8 @@ function closeMenu() { menuOpen.value = false }
 
 .main {
   min-width: 0;
-  padding: clamp(1.5rem, 4vw, 3rem);
+  padding: clamp(1.5rem, 4vw, 3rem) clamp(var(--page-gutter), 3vw, 3rem);
+  scroll-margin-block-start: 5rem;
 }
 
 .main > * {
@@ -175,7 +179,7 @@ function closeMenu() { menuOpen.value = false }
 }
 
 .main.fullWidth {
-  padding-inline: clamp(1rem, 2.5vw, 2rem);
+  padding-inline: clamp(var(--page-gutter), 2.5vw, 2rem);
 }
 
 .main.fullWidth > * {
@@ -200,40 +204,38 @@ function closeMenu() { menuOpen.value = false }
     align-items: center;
     justify-content: space-between;
     min-height: 4rem;
-    padding: .75rem 1rem;
+    padding: .625rem var(--page-gutter);
     border-bottom: 1px solid var(--color-border);
     background: var(--color-surface);
   }
 
-  .menuButton {
-    min-height: 2.75rem;
-    padding: .5rem 1.1rem;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-pill);
-    background: var(--color-surface);
-    color: var(--color-primary-strong);
-    font: inherit;
-    font-weight: 700;
-  }
-
   .sidebar {
-    position: fixed;
-    z-index: 20;
-    top: 4rem;
-    left: 0;
-    width: min(18rem, 88vw);
-    height: calc(100dvh - 4rem);
-    transform: translateX(-105%);
-    box-shadow: var(--shadow-md);
-    transition: transform .15s ease;
+    position: static;
+    display: none;
+    height: auto;
+    padding: var(--space-3) var(--page-gutter);
+    border-right: 0;
+    border-bottom: 1px solid var(--color-border);
   }
 
   .sidebar.open {
-    transform: translateX(0);
+    display: flex;
+  }
+
+  .sidebarFooter {
+    margin-top: var(--space-3);
+  }
+
+  .sidebarFooter :global(.session-actions) {
+    display: flex;
+  }
+
+  .sidebarFooter :global(.session-actions button) {
+    width: auto;
   }
 
   .main {
-    padding: 1.25rem 1rem 2rem;
+    padding: var(--page-gutter) var(--page-gutter) var(--space-8);
   }
 
   .sidebarBrand {

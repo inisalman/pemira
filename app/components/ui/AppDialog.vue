@@ -58,13 +58,13 @@ function onCancel() {
   overflow-y: auto;
   background: var(--color-surface);
   border-radius: var(--radius-xl);
-  max-width: 28rem;
+  max-width: 34rem;
   width: calc(100% - 2rem);
   padding: clamp(1.25rem, 4vw, 2rem);
   box-shadow: var(--shadow-md);
 }
 .title { font-size: var(--text-xl); margin-bottom: var(--space-2); }
-.body { color: var(--color-text); margin-bottom: var(--space-6); }
+.body { color: var(--color-text); margin-bottom: var(--space-6); overflow-wrap: anywhere; }
 .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 @media (max-width: 30rem) { .actions > * { flex: 1 1 100%; } }
 </style>
