@@ -6,11 +6,13 @@ const props = withDefaults(defineProps<{
   cancelLabel?: string
   danger?: boolean
   loading?: boolean
+  confirmDisabled?: boolean
 }>(), {
   confirmLabel: 'Konfirmasi',
   cancelLabel: 'Batal',
   danger: false,
   loading: false,
+  confirmDisabled: false,
 })
 
 const emit = defineEmits<{
@@ -42,7 +44,7 @@ function onCancel() {
       <div :class="$style.body"><slot /></div>
       <div :class="$style.actions">
         <AppButton variant="secondary" :disabled="loading" autofocus @click="onCancel">{{ cancelLabel }}</AppButton>
-        <AppButton :variant="danger ? 'danger' : 'primary'" :loading="loading" @click="emit('confirm')">
+        <AppButton :variant="danger ? 'danger' : 'primary'" :loading="loading" :disabled="confirmDisabled" @click="emit('confirm')">
           {{ confirmLabel }}
         </AppButton>
       </div>

@@ -3,9 +3,11 @@ import { execSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { Pool } from 'pg'
 import { closePool } from '../../database/db'
-import { buildDefaultRights, applyRightsChanges, rightsDashboard } from '../../server/services/elections/rights'
+import { buildDefaultRights, applyRightsChanges, correctPausedDpt, rightsDashboard, searchPausedDptCandidates } from '../../server/services/elections/rights'
 import { upsertVoter, listVoters } from '../../server/services/identity/voters'
 import { createElection } from '../../server/services/elections/elections'
+import { createCandidateOption } from '../../server/services/elections/candidates'
+import { castVote, verifyReceipt } from '../../server/services/voting/ballots'
 import { seedFresh } from './seed-support'
 import { verifyPassword } from '../../server/utils/password'
 
@@ -209,5 +211,134 @@ describe('admin grants/revokes (P4-07/P4-08)', () => {
     expect(bem).toBeDefined()
     expect(Number(bem!.granted)).toBeGreaterThan(0)
     expect(Number(bem!.refused)).toBe(0)
+  })
+})
+
+describe('corrections to a paused DPT', () => {
+  function correction(voterId: string, nim: string) {
+    return {
+      actorId: 'a',
+      electionId,
+      input: {
+        voterId, departmentCode: 'KEP', dptReference: 'BA-DPT/001',
+        reason: `Akun ${nim} terlewat saat impor.`, verifiedOriginalDpt: true as const,
+      },
+    }
+  }
+
+  async function createStudent(nim: string) {
+    return upsertVoter({
+      actorId: 'a',
+      input: {
+        voterType: 'STUDENT', identifierType: 'NIM', identifierValue: nim,
+        name: 'Mahasiswa uji koreksi', departmentCode: 'KEP', activeStatus: true,
+        password: 'uji-password',
+      },
+    })
+  }
+
+  it('adds only the missing student and preserves a committed vote, even on concurrent retries', async () => {
+    const { rows: [contest] } = await pool.query<{ id: string }>(
+      "SELECT id FROM contests WHERE election_id = $1 AND code = 'BEM'", [electionId],
+    )
+    const option = await createCandidateOption({
+      actorId: 'a', contestId: contest.id, number: 1,
+      members: [{ name: 'Ketua uji', position: 'CHAIR' }, { name: 'Wakil uji', position: 'VICE_CHAIR' }],
+    })
+    await buildDefaultRights({ actorId: 'a', electionId })
+    await pool.query("UPDATE elections SET status = 'OPEN' WHERE id = $1", [electionId])
+    const receipt = await castVote({ voterId: 'v-1', contestId: contest.id, optionId: option.id })
+    await pool.query("UPDATE elections SET status = 'PAUSED' WHERE id = $1", [electionId])
+
+    const nim = '000000000000041'
+    const voter = await createStudent(nim)
+    const { rows: [version] } = await pool.query<{ config_version: number }>(
+      'SELECT config_version FROM elections WHERE id = $1', [electionId],
+    )
+    const results = await Promise.all([correctPausedDpt(correction(voter.id, nim)), correctPausedDpt(correction(voter.id, nim))])
+    expect(results).toEqual(expect.arrayContaining([
+      { status: 'ADDED', rights: 4 },
+      { status: 'ALREADY_REGISTERED', rights: 0 },
+    ]))
+
+    const { rows: rights } = await pool.query<{ code: string; source: string }>(
+      `SELECT c.code, vr.source FROM voting_rights vr
+       JOIN contests c ON c.id = vr.contest_id
+       JOIN voter_roll_entries r ON r.id = vr.roll_entry_id
+       WHERE r.voter_id = $1 AND r.election_id = $2 ORDER BY c.code`,
+      [voter.id, electionId],
+    )
+    expect(rights.map(row => row.code)).toEqual(['BEM', 'HIMA_KEP_CHAIR', 'HIMA_KEP_VICE', 'MPM'])
+    expect(rights.every(row => row.source === 'ADMIN')).toBe(true)
+    await expect(verifyReceipt('v-1', receipt.receiptCode)).resolves.toMatchObject({ verified: true })
+    const { rows: [after] } = await pool.query<{ status: string; config_version: number }>(
+      'SELECT status, config_version FROM elections WHERE id = $1', [electionId],
+    )
+    expect(after).toEqual({ status: 'PAUSED', config_version: version.config_version + 1 })
+
+    const { rows: events } = await pool.query(
+      "SELECT target, redacted_changes FROM audit_events WHERE election_id = $1 AND action = 'ADMIN_DPT_CORRECTION'",
+      [electionId],
+    )
+    expect(events).toEqual([{
+      target: voter.id,
+      redacted_changes: {
+        dptReference: 'BA-DPT/001', reason: 'Akun [disamarkan] terlewat saat impor.',
+        verifiedOriginalDpt: true, rightsGranted: 4,
+      },
+    }])
+  })
+
+  it('rejects corrections outside the pause window', async () => {
+    const nim = '000000000000042'
+    const voter = await createStudent(nim)
+    await pool.query("UPDATE elections SET status = 'OPEN' WHERE id = $1", [electionId])
+    await expect(correctPausedDpt(correction(voter.id, nim))).rejects.toMatchObject({ code: 'STATE_INVALID' })
+    await expect(searchPausedDptCandidates(electionId, nim)).rejects.toMatchObject({ code: 'STATE_INVALID' })
+    await pool.query("UPDATE elections SET status = 'PAUSED', ends_at = clock_timestamp() - interval '1 second' WHERE id = $1", [electionId])
+    await expect(correctPausedDpt(correction(voter.id, nim))).rejects.toMatchObject({ code: 'STATE_INVALID' })
+    await expect(searchPausedDptCandidates(electionId, nim)).rejects.toMatchObject({ code: 'STATE_INVALID' })
+  })
+
+  it('finds active students absent from this roll and masks NIM in the response', async () => {
+    const enrolledNim = '000000000000044'
+    await createStudent(enrolledNim)
+    await buildDefaultRights({ actorId: 'a', electionId })
+    await pool.query("UPDATE elections SET status = 'PAUSED' WHERE id = $1", [electionId])
+    const missingNim = '000000000000045'
+    const missing = await createStudent(missingNim)
+    const inactiveNim = '000000000000046'
+    const inactive = await createStudent(inactiveNim)
+    await pool.query('UPDATE users SET active = FALSE WHERE voter_id = $1', [inactive.id])
+
+    const expected = [{
+      voterId: missing.id, name: 'Mahasiswa uji koreksi', maskedNim: '••••0045',
+      departmentCode: 'KEP', departmentName: 'Keperawatan',
+    }]
+    await expect(searchPausedDptCandidates(electionId, missingNim)).resolves.toEqual(expected)
+    await expect(searchPausedDptCandidates(electionId, 'uji koreksi')).resolves.toEqual(expected)
+    await expect(searchPausedDptCandidates(electionId, enrolledNim)).resolves.toEqual([])
+    await expect(searchPausedDptCandidates(electionId, inactiveNim)).resolves.toEqual([])
+
+    await pool.query("UPDATE voters SET department_id = 'dep-keb' WHERE id = $1", [missing.id])
+    await expect(correctPausedDpt(correction(missing.id, missingNim))).rejects.toMatchObject({ code: 'VERSION_STALE' })
+  })
+
+  it('keeps revoked rights revoked for a student already on the roll', async () => {
+    const nim = '000000000000043'
+    const voter = await createStudent(nim)
+    await buildDefaultRights({ actorId: 'a', electionId })
+    await pool.query(
+      `DELETE FROM voting_rights vr USING voter_roll_entries r, contests c
+       WHERE vr.roll_entry_id = r.id AND vr.contest_id = c.id AND c.code = 'BEM'
+         AND r.voter_id = $1 AND r.election_id = $2`, [voter.id, electionId],
+    )
+    await pool.query("UPDATE elections SET status = 'PAUSED' WHERE id = $1", [electionId])
+    await expect(correctPausedDpt(correction(voter.id, nim))).resolves.toEqual({ status: 'ALREADY_REGISTERED', rights: 0 })
+    const remaining = await pool.query(
+      `SELECT 1 FROM voting_rights vr JOIN voter_roll_entries r ON r.id = vr.roll_entry_id
+       WHERE r.voter_id = $1 AND r.election_id = $2`, [voter.id, electionId],
+    )
+    expect(remaining.rowCount).toBe(3)
   })
 })

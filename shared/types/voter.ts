@@ -6,6 +6,14 @@ export interface VoterElection {
   endsAt: string | null
 }
 
+export interface DptCorrectionCandidate {
+  voterId: string
+  name: string
+  maskedNim: string
+  departmentCode: string
+  departmentName: string
+}
+
 export interface VoterContest {
   id: string
   title: string

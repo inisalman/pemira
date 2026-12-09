@@ -40,6 +40,7 @@ watch(electionId, () => { if (electionId.value) void loadActions() }); onMounted
       <AppInput v-model="pauseReason" label="Alasan jeda voting" hint="Wajib diisi bila terjadi insiden." />
       <AppButton variant="danger" :loading="saving" @click="pause">Jeda dengan alasan</AppButton>
     </div>
+    <PausedDptCorrection v-if="current?.status === 'PAUSED'" :key="current.id" :election-id="current.id" />
     <section class="actions-section">
       <div class="section-heading"><h2>Usulan tindakan</h2><span>{{ actions.length }} terakhir</span></div>
       <div v-if="loading" role="status" class="state">Memuat usulan…</div>

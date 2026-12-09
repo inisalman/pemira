@@ -27,6 +27,27 @@ Referensi: PRD bagian 11, SDD bagian 11. Terakhir diperbarui: 2026-09-16.
 8. Closed → snapshot resmi (rekonsiliasi otomatis) → PUBLISHED.
 9. Gangguan: jangan buka ulang periode CLOSED (D-13); eskalasi ke pj. teknis.
 
+### Koreksi pemilih yang terlewat saat voting
+
+Gunakan koreksi bila NIM, jurusan, dan hak pilih dasar mahasiswa sesuai dengan
+DPT yang disahkan sebelum voting dibuka serta mahasiswa belum tercatat di DPT aplikasi.
+
+1. Jeda voting melalui **Operasional**. Cocokkan NIM, jurusan, dan hak pilih dasar dengan DPT awal.
+2. Pastikan mahasiswa punya akun aktif di menu **Pemilih**. Buat akun bila belum ada.
+3. Di **Operasional → Koreksi DPT**, cari mahasiswa berdasarkan NIM atau nama.
+   Hasil menampilkan akun aktif yang belum masuk DPT periode ini, beserta jurusan
+   dan NIM tersamarkan. Pilih mahasiswa yang cocok, isi rujukan dokumen DPT awal
+   dan alasan, lalu konfirmasi pencocokan data. Hindari nama atau NIM dalam
+   rujukan dan alasan.
+4. Setelah tersimpan, periksa jumlah hak yang ditambahkan dan lanjutkan voting
+   melalui alur pemulihan. Ajukan ulang usulan pemulihan yang dibuat sebelum
+   koreksi karena versi konfigurasi sudah berubah.
+
+Koreksi berlaku untuk satu mahasiswa per pengajuan sampai jadwal voting
+berakhir. Jika mahasiswa sudah terdaftar dan hanya kehilangan akses, gunakan
+reset password di menu **Pemilih**. Panitia menangani kasus di luar DPT awal
+melalui prosedur insiden.
+
 ## 3. Impor bermasalah
 
 - `POST .../voters/import` menolak file > 2 MB, non-xlsx, formula, > 2000 baris.

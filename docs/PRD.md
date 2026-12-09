@@ -67,7 +67,7 @@ Pemilik proyek menyetujui full-stack Nuxt 4, menggantikan pilihan awal Nuxt 3. H
 | BR-03 | Satu kiriman hanya berlaku untuk satu kontes dan satu opsi calon yang aktif di kontes tersebut |
 | BR-04 | Suara yang sudah diterima tidak dapat diubah, dibatalkan, atau direset oleh pemilih maupun admin aplikasi |
 | BR-05 | Voting diterima jika status periode OPEN dan waktu otoritatif server berada pada rentang mulai inklusif sampai selesai eksklusif |
-| BR-06 | DPT, hak suara, format kontes, dan calon dibekukan ketika periode masuk READY. Perubahan sebelum OPEN harus kembali ke DRAFT dan memperoleh persetujuan ulang |
+| BR-06 | DPT, hak suara, format kontes, dan calon dibekukan ketika periode masuk READY. Perubahan sebelum OPEN harus kembali ke DRAFT dan memperoleh persetujuan ulang. Saat PAUSED dan sebelum jadwal berakhir, admin dapat mencatat koreksi satu mahasiswa yang sudah tercantum di DPT awal yang disahkan tetapi terlewat di aplikasi |
 | BR-07 | Halaman quick count menampilkan perolehan calon selama OPEN dengan pembaruan berkala. Hasil ini berlabel sementara dan terpisah dari hasil resmi setelah penutupan |
 | BR-08 | Publikasi hasil resmi memerlukan penutupan, rekonsiliasi yang cocok, dan persetujuan petugas berbeda |
 | BR-09 | Kontes yang belum dipilih tetap dapat diisi hingga waktu berakhir. Meninggalkan kontes bukan surat suara abstain |

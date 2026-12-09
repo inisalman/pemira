@@ -125,6 +125,12 @@ stateDiagram-v2
 - Penjadwal membantu perubahan status, tetapi setiap pengiriman suara tetap memeriksa waktu database. Keterlambatan penjadwal tidak memperpanjang voting.
 - CLOSED tidak dapat kembali ke OPEN. Pemilihan ulang dibuat sebagai periode baru dengan rujukan keputusan panitia, tanpa menghapus hasil lama.
 - Menjeda darurat boleh dilakukan satu petugas berwenang agar respons cepat; pemulihan dan penutupan lebih awal memerlukan persetujuan petugas berbeda.
+- Selama PAUSED sebelum jadwal berakhir, satu admin dapat mencocokkan mahasiswa
+  dengan DPT awal yang disahkan dan mencatat koreksi atas akun aktif yang
+  terlewat. Transaksi mengunci periode, menambah satu entri DPT beserta hak
+  berdasarkan cakupan kontes, mencatat audit dan rujukan DPT, serta menaikkan
+  versi konfigurasi. Koreksi hanya berlaku pada mahasiswa yang belum memiliki
+  entri DPT untuk periode itu.
 
 ## 5. Autentikasi dan otorisasi
 
