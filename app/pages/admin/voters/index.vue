@@ -176,7 +176,7 @@ function onFileChange(event: Event) {
 
 async function validateImport() {
   if (!selectedFile.value) {
-    importError.value = 'Pilih berkas .xlsx terlebih dahulu.'
+    importError.value = 'Pilih berkas .xlsx atau .csv terlebih dahulu.'
     return
   }
   importLoading.value = true
@@ -194,7 +194,7 @@ async function validateImport() {
 }
 
 async function commitImport() {
-  if (!selectedFile.value || !importPreview.value || importPreview.value.errorRows.length > 0) return
+  if (!selectedFile.value || !importPreview.value || importPreview.value.errorRows.length > 0 || importPreview.value.totalRows === 0) return
   importLoading.value = true
   importError.value = ''
   try {
@@ -269,13 +269,14 @@ async function copyResetPassword() {
   }
 }
 
-async function downloadTemplate() {
+async function downloadTemplate(format: 'xlsx' | 'csv' = 'xlsx') {
   try {
-    const blob = await $fetch<Blob>('/api/v1/admin/voters/template', { responseType: 'blob', retry: 0 })
+    const endpoint = format === 'csv' ? '/api/v1/admin/voters/template?format=csv' : '/api/v1/admin/voters/template'
+    const blob = await $fetch<Blob>(endpoint, { responseType: 'blob', retry: 0 })
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'template-impor-pemilih.xlsx'
+    anchor.download = format === 'csv' ? 'templat-impor-pemilih.csv' : 'templat-impor-pemilih.xlsx'
     anchor.click()
     URL.revokeObjectURL(url)
   } catch (cause) {
@@ -294,7 +295,7 @@ onMounted(load)
   <section class="admin-page page-stack admin-voters">
     <PageHeader kicker="Data pemilih" title="Daftar pemilih" lead="Siapkan DPT mahasiswa dan dosen sebelum hak pilih dibentuk." icon="users">
       <template #actions>
-        <AppButton variant="secondary" @click="importOpen = true"><AppIcon name="file-text" :size="18" /> Impor Excel</AppButton>
+        <AppButton variant="secondary" @click="importOpen = true"><AppIcon name="file-text" :size="18" /> Impor Excel / CSV</AppButton>
         <AppButton @click="openForm"><AppIcon name="user" :size="18" /> Tambah pemilih</AppButton>
       </template>
     </PageHeader>
@@ -349,17 +350,30 @@ onMounted(load)
       </form>
     </AppDialog>
 
-    <AppDialog :open="importOpen" title="Impor DPT" :confirm-label="importPreview ? 'Commit impor' : 'Validasi berkas'" :loading="importLoading" :danger="false" @cancel="importOpen = false" @confirm="importPreview ? commitImport() : validateImport()">
+    <AppDialog
+      :open="importOpen"
+      title="Impor DPT"
+      :confirm-label="importPreview ? 'Commit impor' : 'Validasi berkas'"
+      :loading="importLoading"
+      :confirm-disabled="Boolean(importPreview && (importPreview.errorRows.length > 0 || importPreview.totalRows === 0))"
+      :danger="false"
+      @cancel="importOpen = false"
+      @confirm="importPreview ? commitImport() : validateImport()"
+    >
       <div class="dialog-form">
-        <p class="dialog-copy">Gunakan template resmi. Isi nama, NIM/NIP, dan password untuk setiap pemilih. Password tidak ditampilkan kembali setelah impor.</p>
-        <button class="text-link" type="button" @click="downloadTemplate">Unduh template XLSX</button>
-        <label class="file-field">Berkas XLSX<input type="file" accept=".xlsx" @change="onFileChange"></label>
+        <p class="dialog-copy">Gunakan template resmi (.xlsx atau .csv UTF-8). Isi nama, NIM/NIP, jurusan, dan password awal untuk setiap pemilih. Password tidak ditampilkan kembali setelah impor.</p>
+        <div class="template-links">
+          <button class="text-link" type="button" @click="downloadTemplate('xlsx')">Unduh template XLSX</button>
+          <button class="text-link" type="button" @click="downloadTemplate('csv')">Unduh template CSV</button>
+        </div>
+        <label class="file-field">Berkas XLSX atau CSV<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" @change="onFileChange"></label>
         <AppAlert v-if="importError" kind="error" :message="importError" />
         <div v-if="importPreview" class="preview" aria-live="polite">
           <h3>Pratinjau {{ importPreview.totalRows }} baris valid</h3>
           <p class="dialog-copy">Password sudah divalidasi dan sengaja tidak ditampilkan pada pratinjau.</p>
           <AppAlert v-if="importPreview.errorRows.length" kind="warning" :message="`${importPreview.errorRows.length} baris perlu diperbaiki sebelum commit.`" />
           <ul v-if="importPreview.errorRows.length" class="error-list"><li v-for="row in importPreview.errorRows.slice(0, 8)" :key="`${row.row}-${row.code}`">Baris {{ row.row }}: {{ row.message }}</li></ul>
+          <AppAlert v-else-if="importPreview.totalRows === 0" kind="warning" message="Tidak ada baris data pemilih yang ditemukan (baris CONTOH dilewati otomatis)." />
           <div v-else class="preview-table" role="region" aria-label="Pratinjau data impor" tabindex="0"><table><thead><tr><th>Baris</th><th>Identitas</th><th>Nama</th><th>Jurusan</th></tr></thead><tbody><tr v-for="row in importPreview.preview" :key="row.row"><td>{{ row.row }}</td><td>{{ row.identifierValue }}</td><td>{{ row.name }}</td><td>{{ row.departmentCode }}</td></tr></tbody></table></div>
         </div>
       </div>
@@ -405,6 +419,7 @@ onMounted(load)
 .dialog-copy { margin: 0; font-size: var(--text-sm); }
 .check-field { display: flex; align-items: center; gap: var(--space-2); min-height: 2.75rem; }
 .check-field input { width: 1.15rem; height: 1.15rem; accent-color: var(--color-primary); }
+.template-links { display: flex; flex-wrap: wrap; gap: var(--space-4); }
 .text-link { width: fit-content; padding: 0; border: 0; background: none; color: var(--color-primary); text-decoration: underline; font: inherit; font-weight: 600; cursor: pointer; min-height: 2.75rem; }
 .file-field input { padding: var(--space-2) 0; font: inherit; }
 .preview { display: grid; gap: var(--space-3); }
