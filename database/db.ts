@@ -14,11 +14,16 @@ export function getPool(databaseUrl?: string): Pool {
     if (!url) {
       throw new Error('Missing DATABASE_URL (or NUXT_DATABASE_URL) for database connection')
     }
+    const rawMax = Number(process.env.PG_POOL_MAX ?? '5')
+    const max = Number.isInteger(rawMax) && rawMax >= 1 && rawMax <= 20 ? rawMax : 5
     pool = new Pool({
       connectionString: url,
-      max: 5,
+      max,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 10_000,
+    })
+    pool.on('error', (err) => {
+      console.error('[db] unexpected idle client error:', err.message)
     })
   }
   return pool

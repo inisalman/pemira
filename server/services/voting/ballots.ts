@@ -42,8 +42,11 @@ export async function castVote(opts: {
   const client = await pool.connect()
   try {
     await client.query('BEGIN')
+    await client.query("SET LOCAL lock_timeout = '3000ms'")
+    await client.query("SET LOCAL statement_timeout = '5000ms'")
 
-    // 1. Serialize state changes: lock the election the contest belongs to.
+    // 1. Serialize state changes: shared lock allows concurrent voters while
+    //    blocking admin FOR UPDATE transitions (PAUSE/CLOSE) per SDD section 7.
     const { rows: electionRows } = await client.query<{
       id: string
       status: string
@@ -52,7 +55,7 @@ export async function castVote(opts: {
     }>(
       `SELECT e.id, e.status, e.starts_at, e.ends_at
        FROM contests c JOIN elections e ON e.id = c.election_id
-       WHERE c.id = $1 FOR UPDATE OF e`, [opts.contestId],
+       WHERE c.id = $1 FOR SHARE OF e`, [opts.contestId],
     )
     const election = electionRows[0]
     if (!election) apiError('NOT_FOUND', 'Kontes tidak ditemukan.')
@@ -124,7 +127,11 @@ export async function castVote(opts: {
 
     return { receiptCode: receipt, contestId: opts.contestId, committedAt: new Date().toISOString() }
   } catch (err) {
-    await client.query('ROLLBACK')
+    await client.query('ROLLBACK').catch(() => undefined)
+    const pgCode = (err as { code?: string } | null)?.code
+    if (pgCode === '55P03' || pgCode === '57014') {
+      apiError('SERVICE_UNAVAILABLE', 'Server sedang sibuk. Silakan coba kirim suara lagi.')
+    }
     throw err
   } finally {
     client.release()

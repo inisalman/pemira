@@ -1,53 +1,14 @@
 import type { H3Event } from 'h3'
 import { z } from 'zod'
+import { ApiError, apiError, type ApiErrorCode } from '../lib/api-error'
+
+export { ApiError, apiError, type ApiErrorCode }
 
 /**
  * Error response shape per SDD section 6:
  * { "error": { "code": "...", "message": "..." } }
  * Never returns stack traces, credentials, or vote payloads.
  */
-
-export type ApiErrorCode =
-  | 'VALIDATION_ERROR'
-  | 'UNAUTHORIZED'
-  | 'FORBIDDEN'
-  | 'NOT_FOUND'
-  | 'CONFLICT'
-  | 'NOT_ELIGIBLE'
-  | 'OPTION_INVALID'
-  | 'RATE_LIMITED'
-  | 'STATE_INVALID'
-  | 'VERSION_STALE'
-  | 'SERVICE_UNAVAILABLE'
-
-const STATUS_BY_CODE: Record<ApiErrorCode, number> = {
-  VALIDATION_ERROR: 400,
-  UNAUTHORIZED: 401,
-  FORBIDDEN: 403,
-  NOT_FOUND: 404,
-  CONFLICT: 409,
-  NOT_ELIGIBLE: 403,
-  OPTION_INVALID: 422,
-  RATE_LIMITED: 429,
-  STATE_INVALID: 409,
-  VERSION_STALE: 409,
-  SERVICE_UNAVAILABLE: 503,
-}
-
-export class ApiError extends Error {
-  readonly code: ApiErrorCode
-  readonly statusCode: number
-
-  constructor(code: ApiErrorCode, message: string) {
-    super(message)
-    this.code = code
-    this.statusCode = STATUS_BY_CODE[code]
-  }
-}
-
-export function apiError(code: ApiErrorCode, message: string): never {
-  throw new ApiError(code, message)
-}
 
 /** Send a consistent error response; internal details are logged, not returned. */
 export function sendApiError(event: H3Event, error: unknown): never {

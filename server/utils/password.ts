@@ -1,4 +1,5 @@
 import { hash, verify } from '@node-rs/argon2'
+import { apiError } from '../lib/api-error.js'
 
 /**
  * Argon2id password hashing per SDD section 5:
@@ -12,30 +13,40 @@ class HashSemaphore {
   private active = 0
   private readonly waiters: (() => void)[] = []
 
-  constructor(private readonly limit: number) {}
+  constructor(
+    private readonly limit: number,
+    private readonly maxQueue: number,
+  ) {}
 
-  async acquire(): Promise<void> {
+  async acquire(bounded = false): Promise<void> {
     if (this.active < this.limit) {
       this.active++
       return
     }
+    if (bounded && this.waiters.length >= this.maxQueue) {
+      apiError('SERVICE_UNAVAILABLE', 'Server sedang padat. Coba masuk kembali beberapa detik lagi.')
+    }
     await new Promise<void>((resolve) => this.waiters.push(resolve))
-    this.active++
+    // Slot ownership was transferred directly by release(); do not re-increment active.
   }
 
   release(): void {
-    this.active--
     const next = this.waiters.shift()
-    if (next) next()
+    if (next) {
+      // Hand off the active slot directly so no synchronous caller can slip past `limit`.
+      next()
+      return
+    }
+    this.active--
   }
 }
 
-// Two concurrent hash operations (SDD section 5). Login burst over this
-// receives a retryable wait, never a lower hash cost.
-const hashSemaphore = new HashSemaphore(2)
+// Two concurrent hash operations (SDD section 5). Login bursts above the
+// queue cap receive a retryable 503 instead of piling up memory or lowering cost.
+const hashSemaphore = new HashSemaphore(2, 25)
 
 export async function hashPassword(password: string): Promise<string> {
-  await hashSemaphore.acquire()
+  await hashSemaphore.acquire(false)
   try {
     return await hash(password, ARGON2_OPTS)
   } finally {
@@ -44,7 +55,7 @@ export async function hashPassword(password: string): Promise<string> {
 }
 
 export async function verifyPassword(passwordHash: string, password: string): Promise<boolean> {
-  await hashSemaphore.acquire()
+  await hashSemaphore.acquire(true)
   try {
     return await verify(passwordHash, password, ARGON2_OPTS)
   } finally {
@@ -67,7 +78,7 @@ const DUMMY_HASH =
  * both branches cost the same wall-clock time.
  */
 export async function verifyPasswordDummy(password: string): Promise<false> {
-  await hashSemaphore.acquire()
+  await hashSemaphore.acquire(true)
   try {
     await verify(DUMMY_HASH, password, ARGON2_OPTS).catch(() => false)
   } finally {
