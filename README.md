@@ -44,7 +44,7 @@ Nuxt menggunakan `ssr: false` untuk halaman aplikasi. Nitro tetap menjalankan AP
 | --- | --- |
 | Node.js | `^22.19.0` atau `^24.11.0` atau lebih baru |
 | PostgreSQL | 16+ untuk lokal, 17 untuk target produksi |
-| npm | 11+ |
+| pnpm | 12+ (`pnpm@12.10.1`) |
 
 ## Menjalankan lokal
 
@@ -58,7 +58,7 @@ Nuxt menggunakan `ssr: false` untuk halaman aplikasi. Nitro tetap menjalankan AP
    ```
 
 5. Untuk data sintetis pengembangan, jalankan `npx tsx database/seed.ts`. Seed membuat empat jurusan, sepuluh kontes, dan sekitar 600 pemilih sintetis. Jangan jalankan seed pada database produksi.
-6. Jalankan server dengan `npm run dev`, lalu buka `http://localhost:3000`.
+6. Jalankan server dengan `pnpm run dev`, lalu buka `http://localhost:3000`.
 
 ## Environment variable
 
@@ -67,6 +67,8 @@ Nuxt menggunakan `ssr: false` untuk halaman aplikasi. Nitro tetap menjalankan AP
 | `NUXT_DATABASE_URL` | Connection string PostgreSQL untuk server |
 | `NUXT_SESSION_SECRET` | Secret sesi server |
 | `NUXT_PUBLIC_APP_NAME` | Nama aplikasi yang aman ditampilkan di browser |
+| `NUXT_TRUSTED_PROXY_COUNT` | Jumlah hop reverse-proxy tepercaya (`0`, `1`, atau `2`) untuk rate-limit IP |
+| `PG_POOL_MAX` | Batas koneksi pool PostgreSQL (default `5`, rentang aman `1–20`) |
 | `DATABASE_URL` | Connection string untuk tool migrasi dan seed |
 | `NUXT_UPLOAD_DIR` | Direktori volume foto kandidat; default `storage/candidate-photos` |
 
@@ -74,12 +76,12 @@ Nuxt menggunakan `ssr: false` untuk halaman aplikasi. Nitro tetap menjalankan AP
 
 | Perintah | Kegunaan |
 | --- | --- |
-| `npm run dev` | Server development |
-| `npm run build` | Build production Nitro node-server |
-| `npm run start` | Menjalankan hasil build production |
-| `npm run preview` | Preview build production |
-| `npm run typecheck` | Pemeriksaan TypeScript/Vue |
-| `npm test -- --run` | Unit dan integration test |
+| `pnpm run dev` | Server development |
+| `pnpm run build` | Build production Nitro node-server |
+| `pnpm run start` | Menjalankan hasil build production |
+| `pnpm run preview` | Preview build production |
+| `pnpm run typecheck` | Pemeriksaan TypeScript/Vue |
+| `pnpm test` | Unit dan integration test |
 
 Integration test membuat database sementara melalui PostgreSQL. Pastikan user database memiliki izin membuat dan menghapus database uji.
 
@@ -89,7 +91,9 @@ Integration test membuat database sementara melalui PostgreSQL. Pastikan user da
 - Cookie sesi HttpOnly/SameSite, token sesi disimpan dalam bentuk hash, dan sesi dapat dicabut saat reset password.
 - Request yang mengubah state membutuhkan CSRF double-submit token.
 - API selalu memeriksa autentikasi dan otorisasi di server.
-- Voting mengunci periode dan hak pilih dalam satu transaksi database.
+- Voting mengunci periode (`FOR SHARE`) dan hak pilih (`FOR UPDATE`) dalam satu transaksi database dengan `lock_timeout` 3 detik dan `statement_timeout` 5 detik.
+- Verifikasi Argon2id dibatasi maksimal 2 proses paralel dengan antrean terbatas (maks. 25) agar lonjakan login tidak memicu OOM.
+- Quick count publik memakai single-flight cache 5 detik (termasuk saat cold cache) dengan eviction otomatis bila periode tidak lagi publik.
 - Constraint database mencegah hak atau opsi tertukar antarperiode/kontes.
 - `ballots` tidak memiliki hubungan langsung ke identitas pemilih.
 - Audit tidak menyimpan password, token, payload pilihan, atau isi DPT lengkap.
@@ -105,6 +109,8 @@ Sebelum go-live, gunakan Node versi yang sesuai engine Nuxt, isi secret melalui 
 
 ## Dokumentasi
 
+- [Catatan AI Agent](AGENTS.md)
+- [Panduan deploy AI Agent VPS](docs/VPS_AGENT_DEPLOY.md)
 - [Roadmap rewrite](plan.md)
 - [PRD](docs/PRD.md)
 - [SDD](docs/SDD.md)

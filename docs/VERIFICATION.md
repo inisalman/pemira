@@ -24,8 +24,10 @@ selesai; bagian yang masih menunggu diberi tanda ⏳.
 
 ### Skenario campuran (mixed) — selesai
 
-- 10 suara/detik selama 4 menit via `castVote` (jalur transaksi produksi,
-  lock election FOR UPDATE + lock right FOR UPDATE per suara).
+- 10 suara/detik selama 4 menit via `castVote` (jalur transaksi produksi;
+  pada pembaruan 2026-12-09 lock periode ditingkatkan ke `FOR SHARE OF e` +
+  `FOR UPDATE OF vr` dengan `lock_timeout=3000ms` dan `statement_timeout=5000ms`
+  sesuai SDD §7).
 - 600 penonton polling `quickCountPayload` tiap 5 s, stagger 50 ms
   (21.600 polling total).
 - Hasil: `voteOps=1770`, **voteP50 3 ms, voteP95 8 ms** (target ≤ 2 s ✓),
@@ -75,3 +77,11 @@ selesai; bagian yang masih menunggu diberi tanda ⏳.
 5. P7-03 tinjauan keamanan lintas peran & CSRF/konfigurasi (sebagian sudah
    dicakup test; tulis hasil tinjauan di dokumen ini).
 6. P7-06/P7-08 optimasi bottleneck terbukti + pencatatan keputusan.
+
+## Pembaruan Hardening Konkurensi & Memori (2026-12-09)
+
+- **Voting lock (`server/services/voting/ballots.ts`):** `FOR UPDATE OF e` diubah ke `FOR SHARE OF e` + `SET LOCAL lock_timeout = '3000ms'` + `SET LOCAL statement_timeout = '5000ms'` dengan mapping timeout ke `503 SERVICE_UNAVAILABLE`.
+- **Pool DB (`database/db.ts`):** default `max: 5` (dapat diatur via `PG_POOL_MAX` 1–20) + handler `pool.on('error')` untuk mencegah crash saat idle client terputus.
+- **Argon2id semaphore (`server/utils/password.ts`):** perbaikan race condition hand-off slot `HashSemaphore(2, 25)` + batas antrean login 25 (`503 SERVICE_UNAVAILABLE`) agar VPS berbagi tidak OOM saat lonjakan login.
+- **Quick Count cache (`server/api/v1/public/quick-count/[electionId].get.ts`):** single-flight dedup pada cold cache miss (`coldInFlight`), eviction otomatis bila refresh mengembalikan `STATE_INVALID`/`NOT_FOUND`, dan header `Cache-Control: public, max-age=5`.
+- **Verifikasi statis & unit terbaru:** `pnpm run typecheck` PASS (0 error/warning), `pnpm test tests/unit` PASS (7/7), kompilasi `tsc` ops script (`migrate.ts`, `create-admin.ts`) PASS.

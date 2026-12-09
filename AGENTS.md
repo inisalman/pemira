@@ -27,7 +27,10 @@ disimpan di memory proses. Detail arsitektur ada di `README.md` dan `docs/SDD.md
    dan `server/utils/log-redaction.ts`.
 3. **Semua request pengubah state wajib `requireCsrf(event)`** setelah
    `requireSession`/`requireAdmin`. Login dikecualikan (belum ada sesi).
-4. **Voting berjalan dalam satu transaksi dengan row-lock** (`FOR UPDATE`).
+4. **Voting berjalan dalam satu transaksi dengan row-lock** (`FOR SHARE OF e`
+   pada baris `elections` agar pemilih paralel tidak saling blokir, dan
+   `FOR UPDATE OF vr` pada `voting_rights` untuk mencegah suara ganda) serta
+   `SET LOCAL lock_timeout = '3000ms'` dan `SET LOCAL statement_timeout = '5000ms'`.
    Jangan memecah langkah lock/cek/insert di `server/services/voting/ballots.ts`.
 5. **Jangan jalankan migrasi saat periode `OPEN`.** Lihat `docs/OPERATIONS.md`.
 6. **Jangan pernah log/return** password, token sesi, hash, identifier lengkap,
@@ -43,7 +46,8 @@ format — isi NILAI hanya di panel/secret store VPS, bukan di repo):
 | `NUXT_DATABASE_URL` | Connection string PostgreSQL server. Rahasia. |
 | `NUXT_SESSION_SECRET` | Secret sesi. Rahasia. Generate acak, jangan dibagikan. |
 | `NUXT_TRUSTED_PROXY_COUNT` | Jumlah hop reverse-proxy tepercaya di depan app. |
-| `NUXT_UPLOAD_DIR` | Direktori volume foto kandidat (persistent). |
+| `NUXT_UPLOAD_DIR` | Direktori volume foto kandidat (persistent, writable oleh `USER app`). |
+| `PG_POOL_MAX` | Batas koneksi pool PostgreSQL (default `5`, rentang aman `1–20`). |
 | `NUXT_PUBLIC_APP_NAME` | Nama app yang aman tampil di browser. |
 
 ### WAJIB diperhatikan saat deploy
@@ -55,20 +59,25 @@ format — isi NILAI hanya di panel/secret store VPS, bukan di repo):
   - Jika app di belakang proxy tapi dibiarkan `0`, SEMUA request terlihat dari
     IP proxy yang sama → rate-limit IP bisa salah mengunci seluruh kampus.
   - Jika terlalu tinggi, klien bisa men-spoof IP untuk melewati rate-limit.
-- Volume Postgres dan `NUXT_UPLOAD_DIR` wajib **persistent**.
+- Volume Postgres dan `NUXT_UPLOAD_DIR` wajib **persistent** dan writable oleh `USER app`.
+- Terapkan batas resource container di VPS berbagi: App `512 MiB` / `1 vCPU`, Postgres `512 MiB` / `0.5–1 vCPU` (`shared_buffers=128MB`, `work_mem=2MB`, `max_connections>=20`, `PG_POOL_MAX=5`).
+- **Build image di luar VPS** jika RAM/swap VPS ketat agar `nuxt build` tidak memicu OOM pada layanan lain.
+- Verifikasi login menggunakan `HashSemaphore(2, 25)` (maks. 2 Argon2id paralel, maks. 25 antrean → `503 SERVICE_UNAVAILABLE` saat padat). Quick count memakai single-flight cache 5 detik dengan eviction otomatis untuk status non-publik.
 - HTTPS + health check `GET /` (200).
 - Runtime Node sesuai engine Nuxt (lihat `docs/OPERATIONS.md` §7).
 - Siapkan backup di luar VPS dan uji restore sebelum data riil.
+- **Panduan lengkap deploy khusus AI Agent VPS:** baca `docs/VPS_AGENT_DEPLOY.md`.
 
 ## Verifikasi sebelum menyatakan selesai
 
-- `npm run typecheck` harus lolos.
-- `npm test -- --run` menjalankan unit + integration test. Integration test
+- `pnpm run typecheck` harus lolos.
+- `pnpm test` menjalankan unit + integration test. Integration test
   butuh PostgreSQL dengan izin membuat/menghapus database uji (perlu `psql` di
-  PATH). Jika `psql` tidak tersedia, minimal jalankan `npm test -- --run tests/unit`.
+  PATH). Jika `psql` tidak tersedia, minimal jalankan `pnpm test tests/unit`.
 
 ## Rujukan
 
+- `docs/VPS_AGENT_DEPLOY.md` — panduan deploy & operasi khusus AI Agent di VPS.
 - `docs/OPERATIONS.md` — runbook panitia & operator (end-to-end).
 - `docs/SDD.md` — desain sistem & invariant keamanan.
 - `README.md` — ikhtisar, cara menjalankan lokal, batasan keamanan.

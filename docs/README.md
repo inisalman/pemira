@@ -13,6 +13,10 @@ PEMIRA adalah aplikasi pemilihan raya Poltekkes Jakarta 1 dengan pemilih mahasis
 | [Desain](../DESIGN.md) | Acuan visual landing page PEMIRA 2026/2027 dan riwayat arahan desain |
 | [Rencana penerapan desain](REDESIGN_PLAN.md) | Token, urutan penerapan, cakupan rute, dan kriteria penerimaan |
 | [Keputusan](DECISIONS.md) | Keputusan yang dikonfirmasi dan aturan operasional yang masih terbuka |
+| [Panduan operasi](OPERATIONS.md) | Runbook harian panitia, koreksi DPT, backup/restore, dan catatan deploy |
+| [Deploy AI Agent VPS](VPS_AGENT_DEPLOY.md) | Panduan deploy & verifikasi langkah demi langkah untuk AI Agent di VPS |
+| [Verifikasi](VERIFICATION.md) | Hasil uji beban NFR-01, restart NFR-02, dan catatan hardening |
+| [Catatan AI Agent](../AGENTS.md) | Aturan integritas suara dan konvensi kerja agent AI |
 
 ## Rancangan saat ini
 
@@ -24,9 +28,7 @@ PEMIRA adalah aplikasi pemilihan raya Poltekkes Jakarta 1 dengan pemilih mahasis
 - Halaman quick count menampilkan rekap sementara selama voting; hasil resmi ditetapkan terpisah.
 - Stack disetujui Nuxt 4 full-stack. Database dipilih PostgreSQL 17. Target sekitar 600 pemilih pada VPS 4 core/8 GB dengan EasyPanel, bersama project lain.
 
-Saat pemeriksaan awal, `frontend/` dan `backend/` kosong. Dokumen ini merupakan rancangan, bukan fitur yang sudah diimplementasikan. Nuxt 4 menggantikan keputusan awal Nuxt 3; struktur aplikasi berada dalam satu project. Penggunaan CPU/RAM dan kapasitas belum diukur. Baca PRD untuk aturan, SDD untuk implementasi, dan DECISIONS untuk hal yang perlu disahkan.
-
-Pembaruan 0.5 mencatat arahan desain pengguna serta fase dan checklist implementasi. Seluruh task implementasi masih belum dikerjakan; penyusunan dokumen tidak dihitung sebagai penyelesaian fitur.
+> **Status implementasi:** Fitur inti MVP sudah diimplementasikan (lihat ringkasan dan cara menjalankan di [README.md](../README.md) serta panduan deploy di [VPS_AGENT_DEPLOY.md](VPS_AGENT_DEPLOY.md)). Dokumen PRD/SDD/DECISIONS di folder ini tetap menjadi acuan kontrak spesifikasi.
 
 ## Istilah
 

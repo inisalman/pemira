@@ -78,8 +78,15 @@ melalui prosedur insiden.
 
 ## 7. Catatan deploy (P8-02/P8-03)
 
-- Image dibangun di mesin CI luar VPS (Dockerfile multi-stage, non-root).
-- Runtime Node: **≥ 22.12 / ≥ 24.11** diperlukan (require(esm) untuk
-  oxc-parser yang dipakai tree-shake Nuxt). Node 22.9 gagal build.
-- Secrets memakai env-namespace `NUXT_*`; jangan dicetak ke log.
-- Volume foto kandidat & data Postgres wajib persistent volume EasyPanel.
+- **Build image di luar VPS** (laptop/CI) lalu push ke registry, terutama pada VPS berbagi dengan margin RAM/swap tipis agar `nuxt build` tidak memicu OOM pada layanan lain.
+- Runtime Node: **≥ 22.19 / ≥ 24.11** diperlukan (`require(esm)` untuk `oxc-parser` yang dipakai tree-shake Nuxt).
+- Secrets memakai env-namespace `NUXT_*` (plus `DATABASE_URL` untuk migrasi dan `PG_POOL_MAX` opsional); jangan dicetak ke log atau disimpan di repo.
+- **Anggaran resource container (VPS berbagi 4 vCPU / ~8 GiB RAM):**
+  - App Nuxt/Nitro: limit `512 MiB` RAM, `1 vCPU`, `PG_POOL_MAX=5` (maks. `8` bila Postgres khusus).
+  - PostgreSQL: limit `512 MiB` RAM, `0.5–1 vCPU`, `shared_buffers=128MB`, `work_mem=2MB`, `max_connections>=20`.
+- **Volume persisten wajib:** data PostgreSQL dan `NUXT_UPLOAD_DIR` (pastikan writable oleh `USER app` di container).
+- **Reverse proxy:** set `NUXT_TRUSTED_PROXY_COUNT` sesuai topologi (`1` di belakang EasyPanel/Traefik langsung; `2` jika melalui Cloudflare orange-cloud → Traefik).
+- **Perintah ops di dalam container produksi:**
+  - Migrasi: `node .output/server/ops/database/migrate.js` (hanya saat tidak ada voting `OPEN`).
+  - Buat/reset admin: `node .output/server/ops/database/create-admin.js <identifier> <password>`.
+- Untuk prosedur langkah demi langkah khusus AI Agent di VPS, lihat [docs/VPS_AGENT_DEPLOY.md](VPS_AGENT_DEPLOY.md).
